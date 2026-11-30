@@ -1,0 +1,188 @@
+{
+  "schema": "taku-receipt/1",
+  "capability": "system.info",
+  "statement_sha256": "5cd71dd1bf71b4f888e82c8b0547c671feeca79ab980d9ab5d9d80a693e383ac",
+  "checker_sha256": "e7dafbe57be504888c073a80aa0834d3d4a56232da63854475907411730797d3",
+  "source": {
+    "commit": "146b50d542ac055e1e535a08c7e3a22d1166866b",
+    "dirty": false,
+    "files": {
+      "adapters/android-shell.mjs": "c36c7beda2c76aa5fdddf570007faf8a46b1dd378db6fdc9c44d18e57ae672d0",
+      "core/device-probe.sh": "34e0fcb6ef2bb2714d33ab8c7730569ff2def16aff4b80ea06bfb0305a1017bc",
+      "core/facade.mjs": "24371982bb2a85f3e24672100aace2d9de72415034de73ecdb6a6be5fb5f3e16",
+      "core/protocol.mjs": "d4dd2094d3fcb81a2a4da4212dbbeb7ad4d1d266b86c36798514b2417b68cf49",
+      "sdk/client.mjs": "a7fe6f75ecf651a062a9555e7486464bee0123920afb988ef2cd82e76eb6fabb",
+      "sdk/cli/taku.mjs": "d074962032600448752ca514ac441b637eb37d7f0401e8a183ad4bf68fe0919c"
+    }
+  },
+  "observed_at": "2026-11-30T06:51:40.099Z",
+  "device": {
+    "model": "sdk_gphone64_x86_64",
+    "release": "16",
+    "sdk": "36",
+    "abi": "x86_64",
+    "build_type": "userdebug",
+    "fingerprint": "google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys",
+    "qemu": "1",
+    "boot_qemu": "1",
+    "hardware": "ranchu"
+  },
+  "tier": "emulator",
+  "identity": {
+    "shell": "for p in ro.product.model ro.build.version.release ro.build.version.sdk ro.product.cpu.abi ro.build.type ro.build.fingerprint ro.kernel.qemu ro.boot.qemu ro.hardware; do echo \"$p=$(getprop $p)\"; done",
+    "stdout": "ro.product.model=sdk_gphone64_x86_64\nro.build.version.release=16\nro.build.version.sdk=36\nro.product.cpu.abi=x86_64\nro.build.type=userdebug\nro.build.fingerprint=google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys\nro.kernel.qemu=1\nro.boot.qemu=1\nro.hardware=ranchu\n",
+    "stdout_sha256": "4dbb9b61319735a353971e77aa1ebcc1742176c9b30db29c2698a7bd5f98edbd"
+  },
+  "commands": [
+    {
+      "id": "sdk",
+      "spec": {
+        "id": "sdk",
+        "host": [
+          "node",
+          "sdk/cli/taku.mjs",
+          "call",
+          "system.info",
+          "--transport",
+          "adb",
+          "--serial",
+          "{serial}",
+          "--adb",
+          "{adb}"
+        ]
+      },
+      "exit_code": 0,
+      "stdout": "{\n  \"protocol\": \"taku/0.1\",\n  \"type\": \"response\",\n  \"id\": \"cli\",\n  \"ok\": true,\n  \"result\": {\n    \"model\": \"sdk_gphone64_x86_64\",\n    \"manufacturer\": \"Google\",\n    \"androidRelease\": \"16\",\n    \"apiLevel\": \"36\",\n    \"securityPatch\": \"2025-07-05\",\n    \"abi\": \"x86_64\",\n    \"buildType\": \"userdebug\",\n    \"selinux\": \"Enforcing\",\n    \"callerUid\": \"2000\"\n  }\n}\n",
+      "stdout_sha256": "727af4f9f87ed617afda40b13e9099dfa263a63a9293b23f8a6598043b63ead5"
+    },
+    {
+      "id": "model",
+      "spec": {
+        "id": "model",
+        "shell": "getprop ro.product.model"
+      },
+      "exit_code": 0,
+      "stdout": "sdk_gphone64_x86_64\n",
+      "stdout_sha256": "c6faa6442a5a114bc611aa145c39b5482e7e7b0b590c247cece28fed0a83c141"
+    },
+    {
+      "id": "release",
+      "spec": {
+        "id": "release",
+        "shell": "getprop ro.build.version.release"
+      },
+      "exit_code": 0,
+      "stdout": "16\n",
+      "stdout_sha256": "e6c21e8d260fe71882debdb339d2402a2ca7648529bc2303f48649bce0380017"
+    },
+    {
+      "id": "api",
+      "spec": {
+        "id": "api",
+        "shell": "getprop ro.build.version.sdk"
+      },
+      "exit_code": 0,
+      "stdout": "36\n",
+      "stdout_sha256": "a4b2c5db15348c29451e18b8307e5ef81625ea638e807935f39ceaa8d9ac7758"
+    },
+    {
+      "id": "abi",
+      "spec": {
+        "id": "abi",
+        "shell": "getprop ro.product.cpu.abi"
+      },
+      "exit_code": 0,
+      "stdout": "x86_64\n",
+      "stdout_sha256": "aaf631698ae5160ceb04a97681a14887fdcab47cd6e0f163c87485b3b1340b62"
+    },
+    {
+      "id": "build_type",
+      "spec": {
+        "id": "build_type",
+        "shell": "getprop ro.build.type"
+      },
+      "exit_code": 0,
+      "stdout": "userdebug\n",
+      "stdout_sha256": "eec1d78d9c211d8eec9e0c4152b20709fe156496216f349ba870a71ef774c7a5"
+    },
+    {
+      "id": "selinux",
+      "spec": {
+        "id": "selinux",
+        "shell": "getenforce"
+      },
+      "exit_code": 0,
+      "stdout": "Enforcing\n",
+      "stdout_sha256": "4fefafd0dcddf54b31a0fef448083e7b77576d86a9ec97c14bfd92479c404290"
+    },
+    {
+      "id": "uid",
+      "spec": {
+        "id": "uid",
+        "shell": "id -u"
+      },
+      "exit_code": 0,
+      "stdout": "2000\n",
+      "stdout_sha256": "1d8fa3c8ab49d50b30fccbbd901735d5896a5d7959a5ad7ccecb79c1c849cc66"
+    }
+  ],
+  "assertions": [
+    {
+      "id": "call-ok",
+      "pass": true,
+      "left": "true",
+      "right": "true",
+      "why": "ok"
+    },
+    {
+      "id": "model",
+      "pass": true,
+      "left": "sdk_gphone64_x86_64",
+      "right": "sdk_gphone64_x86_64",
+      "why": "ok"
+    },
+    {
+      "id": "release",
+      "pass": true,
+      "left": "16",
+      "right": "16",
+      "why": "ok"
+    },
+    {
+      "id": "api",
+      "pass": true,
+      "left": "36",
+      "right": "36",
+      "why": "ok"
+    },
+    {
+      "id": "abi",
+      "pass": true,
+      "left": "x86_64",
+      "right": "x86_64",
+      "why": "ok"
+    },
+    {
+      "id": "build-type",
+      "pass": true,
+      "left": "userdebug",
+      "right": "userdebug",
+      "why": "ok"
+    },
+    {
+      "id": "selinux",
+      "pass": true,
+      "left": "Enforcing",
+      "right": "Enforcing",
+      "why": "ok"
+    },
+    {
+      "id": "uid",
+      "pass": true,
+      "left": "2000",
+      "right": "2000",
+      "why": "ok"
+    }
+  ],
+  "verdict": "pass"
+}

@@ -1,0 +1,100 @@
+{
+  "schema": "taku-receipt/1",
+  "capability": "display.independent",
+  "statement_sha256": "a29efe1a8817ee03c758860d0e03fc5243430c955ad476a4e41b2b90946d538f",
+  "checker_sha256": "e7dafbe57be504888c073a80aa0834d3d4a56232da63854475907411730797d3",
+  "source": {
+    "commit": "146b50d542ac055e1e535a08c7e3a22d1166866b",
+    "dirty": false,
+    "files": {
+      "adapters/android-shell.mjs": "c36c7beda2c76aa5fdddf570007faf8a46b1dd378db6fdc9c44d18e57ae672d0",
+      "core/device-probe.sh": "34e0fcb6ef2bb2714d33ab8c7730569ff2def16aff4b80ea06bfb0305a1017bc",
+      "core/facade.mjs": "24371982bb2a85f3e24672100aace2d9de72415034de73ecdb6a6be5fb5f3e16",
+      "core/protocol.mjs": "d4dd2094d3fcb81a2a4da4212dbbeb7ad4d1d266b86c36798514b2417b68cf49",
+      "sdk/client.mjs": "a7fe6f75ecf651a062a9555e7486464bee0123920afb988ef2cd82e76eb6fabb",
+      "sdk/cli/taku.mjs": "d074962032600448752ca514ac441b637eb37d7f0401e8a183ad4bf68fe0919c"
+    }
+  },
+  "observed_at": "2026-11-30T06:51:40.982Z",
+  "device": {
+    "model": "sdk_gphone64_x86_64",
+    "release": "16",
+    "sdk": "36",
+    "abi": "x86_64",
+    "build_type": "userdebug",
+    "fingerprint": "google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys",
+    "qemu": "1",
+    "boot_qemu": "1",
+    "hardware": "ranchu"
+  },
+  "tier": "emulator",
+  "identity": {
+    "shell": "for p in ro.product.model ro.build.version.release ro.build.version.sdk ro.product.cpu.abi ro.build.type ro.build.fingerprint ro.kernel.qemu ro.boot.qemu ro.hardware; do echo \"$p=$(getprop $p)\"; done",
+    "stdout": "ro.product.model=sdk_gphone64_x86_64\nro.build.version.release=16\nro.build.version.sdk=36\nro.product.cpu.abi=x86_64\nro.build.type=userdebug\nro.build.fingerprint=google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys\nro.kernel.qemu=1\nro.boot.qemu=1\nro.hardware=ranchu\n",
+    "stdout_sha256": "4dbb9b61319735a353971e77aa1ebcc1742176c9b30db29c2698a7bd5f98edbd"
+  },
+  "commands": [
+    {
+      "id": "sdk",
+      "spec": {
+        "id": "sdk",
+        "host": [
+          "node",
+          "sdk/cli/taku.mjs",
+          "call",
+          "displays.status",
+          "--transport",
+          "adb",
+          "--serial",
+          "{serial}",
+          "--adb",
+          "{adb}"
+        ]
+      },
+      "exit_code": 0,
+      "stdout": "{\n  \"protocol\": \"taku/0.1\",\n  \"type\": \"response\",\n  \"id\": \"cli\",\n  \"ok\": true,\n  \"result\": {\n    \"displayIds\": [\n      0\n    ],\n    \"background\": null\n  }\n}\n",
+      "stdout_sha256": "e5bf10a55db20bdf339353a4ee07f5320b63b9275730c2fc6e504e628e30de7e"
+    },
+    {
+      "id": "ids",
+      "spec": {
+        "id": "ids",
+        "shell": "cmd display get-displays --ids-only | xargs"
+      },
+      "exit_code": 0,
+      "stdout": "0\n",
+      "stdout_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    }
+  ],
+  "assertions": [
+    {
+      "id": "call-ok",
+      "pass": true,
+      "left": "true",
+      "right": "true",
+      "why": "ok"
+    },
+    {
+      "id": "background-active",
+      "pass": false,
+      "left": null,
+      "right": "true",
+      "why": "empty observation"
+    },
+    {
+      "id": "background-is-listed",
+      "pass": false,
+      "left": "0",
+      "right": null,
+      "why": "empty observation"
+    },
+    {
+      "id": "not-display-0",
+      "pass": false,
+      "left": null,
+      "right": "^[1-9][0-9]*$",
+      "why": "empty observation"
+    }
+  ],
+  "verdict": "fail"
+}
