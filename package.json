@@ -16,6 +16,7 @@
     "check:structure": "python3 scripts/check_structure.py",
     "check:raw-interfaces": "python3 tests/raw-android-inventory.test.py",
     "verify": "npm test && npm run check && npm run check:inventory && npm run check:raw-interfaces && npm run check:structure && npm run check:images && npm run check:emulator-runtime && npm run check:surfaces && npm run check:proactivity && npm run check:ota && npm run check:publication && npm run check:island",
+    "check:receipts": "node --test tests/receipts.test.mjs && node tooling/receipts/prove-can-fail.mjs",
     "check:surfaces": "bash system/surfaces/test.sh",
     "build:android": "bash scripts/build-android.sh",
     "build:surfaces": "bash system/surfaces/build.sh",

@@ -1,0 +1,146 @@
+{
+  "schema": "taku-receipt-statement/1",
+  "capability": "system.info",
+  "observe": "taku call system.info reports the same version, ABI, build type, SELinux mode and caller UID that the device itself reports through getprop, getenforce and id, and the call succeeds.",
+  "sources": [
+    "adapters/android-shell.mjs",
+    "core/device-probe.sh",
+    "core/facade.mjs",
+    "core/protocol.mjs",
+    "sdk/client.mjs",
+    "sdk/cli/taku.mjs"
+  ],
+  "commands": [
+    {
+      "id": "sdk",
+      "host": [
+        "node",
+        "sdk/cli/taku.mjs",
+        "call",
+        "system.info",
+        "--transport",
+        "adb",
+        "--serial",
+        "{serial}",
+        "--adb",
+        "{adb}"
+      ]
+    },
+    {
+      "id": "model",
+      "shell": "getprop ro.product.model"
+    },
+    {
+      "id": "release",
+      "shell": "getprop ro.build.version.release"
+    },
+    {
+      "id": "api",
+      "shell": "getprop ro.build.version.sdk"
+    },
+    {
+      "id": "abi",
+      "shell": "getprop ro.product.cpu.abi"
+    },
+    {
+      "id": "build_type",
+      "shell": "getprop ro.build.type"
+    },
+    {
+      "id": "selinux",
+      "shell": "getenforce"
+    },
+    {
+      "id": "uid",
+      "shell": "id -u"
+    }
+  ],
+  "assert": [
+    {
+      "id": "call-ok",
+      "left": {
+        "command": "sdk",
+        "json": "ok"
+      },
+      "op": "equals",
+      "value": "true"
+    },
+    {
+      "id": "model",
+      "left": {
+        "command": "sdk",
+        "json": "result.model"
+      },
+      "op": "equals",
+      "right": {
+        "command": "model"
+      }
+    },
+    {
+      "id": "release",
+      "left": {
+        "command": "sdk",
+        "json": "result.androidRelease"
+      },
+      "op": "equals",
+      "right": {
+        "command": "release"
+      }
+    },
+    {
+      "id": "api",
+      "left": {
+        "command": "sdk",
+        "json": "result.apiLevel"
+      },
+      "op": "equals",
+      "right": {
+        "command": "api"
+      }
+    },
+    {
+      "id": "abi",
+      "left": {
+        "command": "sdk",
+        "json": "result.abi"
+      },
+      "op": "equals",
+      "right": {
+        "command": "abi"
+      }
+    },
+    {
+      "id": "build-type",
+      "left": {
+        "command": "sdk",
+        "json": "result.buildType"
+      },
+      "op": "equals",
+      "right": {
+        "command": "build_type"
+      }
+    },
+    {
+      "id": "selinux",
+      "left": {
+        "command": "sdk",
+        "json": "result.selinux"
+      },
+      "op": "equals",
+      "right": {
+        "command": "selinux"
+      }
+    },
+    {
+      "id": "uid",
+      "left": {
+        "command": "sdk",
+        "json": "result.callerUid"
+      },
+      "op": "equals",
+      "right": {
+        "command": "uid"
+      }
+    }
+  ]
+}

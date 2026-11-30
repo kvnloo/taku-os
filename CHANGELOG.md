@@ -4,6 +4,8 @@ Versioned, user-facing records. Source-project versions are distinct from ROM re
 
 ## Unreleased
 
+- Add capability receipts (`tooling/receipts`, prototype). A statement of what must be observed, a checker that runs it against a live adb serial and a receipt of the raw output and device identity, so a verified label can point to something a tool re-judged. Covers `system.info`, `displays.status` and `display.independent` on a stock API 36 emulator; no label changes, not part of `npm run verify`, no physical device run.
+
 - Preserve explicitly independent display power groups on Android 17. Desktop timeout grouping no longer puts background workspaces back into the main screen group (BUG-0034).
 
 - When a background app needs you to log in or enter a code, Taku keeps that screen open and shows it as a card in the conversation, so you can open it and finish there instead of only being told to go to the app.

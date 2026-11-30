@@ -1,0 +1,74 @@
+{
+  "schema": "taku-receipt-statement/1",
+  "capability": "display.independent",
+  "observe": "An agent-owned background display exists, is reported active by taku call displays.status, and is one of the displays the system itself lists (so it is separate from display 0).",
+  "sources": [
+    "adapters/android-shell.mjs",
+    "core/device-probe.sh",
+    "core/facade.mjs",
+    "core/protocol.mjs",
+    "sdk/client.mjs",
+    "sdk/cli/taku.mjs"
+  ],
+  "commands": [
+    {
+      "id": "sdk",
+      "host": [
+        "node",
+        "sdk/cli/taku.mjs",
+        "call",
+        "displays.status",
+        "--transport",
+        "adb",
+        "--serial",
+        "{serial}",
+        "--adb",
+        "{adb}"
+      ]
+    },
+    {
+      "id": "ids",
+      "shell": "cmd display get-displays --ids-only | xargs"
+    }
+  ],
+  "assert": [
+    {
+      "id": "call-ok",
+      "left": {
+        "command": "sdk",
+        "json": "ok"
+      },
+      "op": "equals",
+      "value": "true"
+    },
+    {
+      "id": "background-active",
+      "left": {
+        "command": "sdk",
+        "json": "result.background.active"
+      },
+      "op": "equals",
+      "value": "true"
+    },
+    {
+      "id": "background-is-listed",
+      "left": {
+        "command": "ids"
+      },
+      "op": "contains",
+      "right": {
+        "command": "sdk",
+        "json": "result.background.displayId"
+      }
+    },
+    {
+      "id": "not-display-0",
+      "left": {
+        "command": "sdk",
+        "json": "result.background.displayId"
+      },
+      "op": "matches",
+      "value": "^[1-9][0-9]*$"
+    }
+  ]
+}
