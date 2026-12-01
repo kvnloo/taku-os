@@ -75,6 +75,21 @@ section .sub{font-size:18px;color:var(--muted);max-width:66ch;margin:0 0 36px}
 .legend{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 28px;padding:0;list-style:none}
 .tag{display:inline-flex;align-items:center;gap:8px;font:600 12px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;padding:7px 11px;border-radius:var(--pill);border:1px solid var(--hairline-strong);background:var(--card);color:var(--ink);white-space:nowrap}
 .tag::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.t-works{--c:var(--green)}.t-planned{--c:var(--hairline-strong)}
+pre{font:13px/1.8 var(--mono);background:var(--panel);color:var(--canvas);border-radius:var(--r-md);padding:16px;overflow-x:auto;margin:6px 0 0;white-space:pre}
+.build{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;list-style:none;margin:0;padding:0;counter-reset:b}
+.build li{background:var(--card);border:1px solid var(--hairline);border-radius:var(--r-lg);padding:22px;counter-increment:b;min-width:0}
+.build li::before{content:counter(b,decimal-leading-zero);font:500 13px var(--mono);color:var(--accent-deep)}
+.build h3{font:600 19px/1.25 var(--display);letter-spacing:-.02em;margin:6px 0 8px}
+.build p{margin:0;color:var(--muted);font-size:15px}
+.moments{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.moments article{background:var(--card);border:1px solid var(--hairline);border-radius:var(--r-lg);padding:22px}
+.moments h3{font:600 19px/1.25 var(--display);letter-spacing:-.02em;margin:10px 0 8px}
+.moments p{margin:0;color:var(--muted);font-size:15px}
+.moments .path{font:12.5px/1.5 var(--mono);color:var(--accent-deep);margin-top:12px}
+@media(max-width:980px){.moments,.build{grid-template-columns:1fr}}
+.steps.three{grid-template-columns:repeat(3,1fr)}@media(max-width:980px){.steps.three{grid-template-columns:1fr}}
+.steps .tag{align-self:flex-start}
 .t-merged{--c:var(--green)}.t-draft{--c:var(--blue)}.t-experiment{--c:var(--amber)}.t-idea{--c:var(--violet)}
 .hero .tag{background:var(--panel-2);border-color:#ffffff22;color:var(--canvas)}
 
@@ -155,8 +170,8 @@ footer p{max-width:80ch;margin:0 0 8px}
         <ul>
           <li><a href="index.html">Foundation</a></li>
           <li><a href="capabilities.html">Capabilities</a></li>
-          <li><a href="#concepts">Concepts</a></li>
-          <li><a href="#evidence">Evidence</a></li>
+          <li><a href="#together">Concepts</a></li>
+          <li><a href="#stack">Stack</a></li>
         </ul>
         <a class="btn" href="https://github.com/Taku-OS/taku-os">GitHub</a>
       </div>
@@ -164,12 +179,12 @@ footer p{max-width:80ch;margin:0 0 8px}
 
     <div class="hero-grid" id="top">
       <div>
-        <p class="eyebrow">Concept page · community proposal · not shipped</p>
-        <h1>An agent phone that never takes <em>your</em> screen.</h1>
-        <p class="lede">Flow engineering for an open phone: a ring or your own earbuds start and carry the conversation, the agent works on its own display, and it hands one step back only when it is <b>your turn</b>. Open source, open hardware, receipts instead of claims.</p>
+        <p class="eyebrow">Concept page · open source · bring your own hardware</p>
+        <h1>A voice-first agent phone, from <em>things you own.</em></h1>
+        <p class="lede">The earbuds already in your pocket are the <b>ear</b>. A ring you already wear is the <b>hand</b>. A phone runs the voice session. Your own agent stack on your own machine is the <b>brain</b>. Nothing new to buy, and the agent never takes the screen you are using.</p>
         <div class="cta">
-          <a class="btn" href="#concepts">See the four ideas</a>
-          <a class="btn ghost" href="#evidence">What is actually proven</a>
+          <a class="btn" href="#together">How it fits together</a>
+          <a class="btn ghost" href="#stack">Honest status of each part</a>
         </div>
       </div>
 
@@ -190,8 +205,8 @@ footer p{max-width:80ch;margin:0 0 8px}
             <path d="M336 70h36" stroke-dasharray="4 6"/>
           </g>
           <g fill="#eeece7" font-family="Space Grotesk,ui-sans-serif,system-ui,sans-serif" font-size="13">
-            <text x="70" y="124" text-anchor="middle">Ring</text>
-            <text x="276" y="76" text-anchor="middle" font-size="14">Earbuds</text>
+            <text x="70" y="124" text-anchor="middle">Ring (hand)</text>
+            <text x="276" y="76" text-anchor="middle" font-size="14">Earbuds (ear)</text>
             <text x="276" y="132" text-anchor="middle" fill="#b4b0a6">your mic + speaker</text>
             <text x="432" y="104" text-anchor="middle" fill="#b4b0a6">Display 0</text>
             <text x="432" y="124" text-anchor="middle">yours</text>
@@ -213,91 +228,119 @@ footer p{max-width:80ch;margin:0 0 8px}
 
 <main id="main" class="wrap">
 
-<section aria-labelledby="h-flow">
-  <p class="eyebrow light">How a turn would go</p>
-  <h2 id="h-flow">One input, one visible result.</h2>
-  <p class="sub">The same rule Taku already states: people and agents work in parallel on separate displays, and an input gets a visible, checkable result.</p>
-  <ol class="steps">
-    <li><h3>Double tap</h3><p>A ring gesture starts a voice turn. A triple tap ends it. Your phone screen is not touched.</p><span class="tag t-experiment">Experiment</span></li>
-    <li><h3>Talk in your own earbuds</h3><p>AirPods or any Bluetooth earbuds are the agent's mic and speaker. The phone can stay in your pocket.</p><span class="tag t-idea">Idea</span></li>
-    <li><h3>Work on its own display</h3><p>The agent acts on a background display and checks that display 0 kept focus before and after.</p><span class="tag t-merged">Merged</span> </li>
-    <li><h3>Hand back, with a receipt</h3><p>When it needs you, it pauses and says <q>your turn</q>. A claim is only labelled verified when a receipt backs it.</p><span class="tag t-idea">Idea</span></li>
-  </ol>
-</section>
-
-<section id="concepts" aria-labelledby="h-concepts">
-  <p class="eyebrow light">Four concepts</p>
-  <h2 id="h-concepts">What we would like Taku OS to be able to do.</h2>
-  <p class="sub">Each card says what it is, what state it is really in, and what is not proven. Status words: </p>
+<section id="verbs" aria-labelledby="h-verbs">
+  <p class="eyebrow light">One gesture, three verbs</p>
+  <h2 id="h-verbs">Talk to your own stack.</h2>
+  <p class="sub">No new gadget and no subscription to a hardware company. The earbuds hear you, the ring is the button, and an agent on your own machine does the work. This is a concept for Taku OS, drawn from a personal build called Project Kairos. It is not a Taku feature.</p>
   <ul class="legend" aria-label="Status legend">
     <li><span class="tag t-merged">Merged</span></li>
     <li><span class="tag t-draft">Draft</span></li>
+    <li><span class="tag t-works">In daily use, one person</span></li>
     <li><span class="tag t-experiment">Experiment</span></li>
     <li><span class="tag t-idea">Idea</span></li>
   </ul>
+  <ol class="steps three">
+    <li><h3>Capture</h3><p>An idea on a walk, a decision mid-call. One double tap and it goes into your agent's long-term memory, instead of a notes app you will forget.</p><span class="tag t-works">In daily use, one person</span></li>
+    <li><h3>Speak</h3><p>A realtime voice you can interrupt mid-sentence, that says "working on it" instead of making things up.</p><span class="tag t-works">In daily use, one person</span></li>
+    <li><h3>Control</h3><p>Ask for real work. A fast liaison briefs a planner, the planner hands tasks to workers, and you hear back only what was verified.</p><span class="tag t-works">In daily use, one person</span></li>
+  </ol>
+</section>
 
-  <div class="cards">
-
-    <article class="card" aria-labelledby="c1">
-      <span class="tag t-experiment">Experiment</span>
-      <h3 id="c1">A wearable as an input</h3>
-      <p>An Oura ring double tap starts a voice turn; a triple tap ends it. The open NOOP app decodes the ring's motion on the phone, offline, with no cloud account, and sends only a small event to the agent.</p>
-      <p class="not"><b>Honest limits.</b> In our own use the double tap was unreliable at first (roughly one in five in October) and has improved since. It has not passed a recorded phone acceptance run. Treat it as an experiment, and a ring is only one possible input.</p>
-      <ul class="refs"><li><span class="tag t-experiment">Experiment</span><span>Lives in our own fork; no Taku pull request yet.</span></li></ul>
-    </article>
-
-    <article class="card" aria-labelledby="c2">
-      <span class="tag t-idea">Idea</span>
-      <h3 id="c2">Bring your own audio</h3>
-      <p>Any earbuds are the agent's microphone and speaker, and the phone screen is left alone. You keep reading, typing or watching on display 0 while the agent talks in your ear.</p>
-      <p class="not"><b>Honest limits.</b> Not tried on Taku OS. It would build on the voice work already in review rather than replace it, and needs real-device checks for the microphone indicator, standby and screen-off behaviour.</p>
-      <ul class="refs"><li><span class="tag t-draft">Draft</span><a href="https://github.com/Taku-OS/taku-os/pull/88">#88 Live Mode: full-duplex voice, standby and lock-screen wake</a><span>(by another contributor, related)</span></li></ul>
-    </article>
-
-    <article class="card dark wide" aria-labelledby="c3">
-      <span class="tag t-merged">Merged</span>
-      <h3 id="c3">Flow engineering: the agent never takes the screen you are using</h3>
-      <p>Four small pieces, each one input and one visible result. The first is in the repository; the rest are open, with their status shown as it really is.</p>
-      <ul class="refs">
-        <li><span class="tag t-merged">Merged</span><a href="https://github.com/Taku-OS/taku-os/pull/89">#89 screen-owner focus check</a><span>An extension that says which display owns focus. Verified on an emulator; not yet on a physical device.</span></li>
-        <li><span class="tag t-draft">Draft</span><a href="https://github.com/Taku-OS/taku-os/pull/94">#94 background-display input leaves display 0 focused</a><span>A host script and tests. On an emulator, input to an overlay display moved focus off display 0; a display created with the right flags did not.</span></li>
-        <li><span class="tag t-idea">Idea</span><a href="https://github.com/Taku-OS/taku-os/issues/91">#91 focus-check issue</a><span>The report behind #94: it was seen on stock phones, which has not been reproduced on hardware here.</span></li>
-        <li><span class="tag t-idea">Idea</span><a href="https://github.com/Taku-OS/taku-os/issues/92">#92 "Your turn" handoff</a><span>The agent pauses and hands one step to the person, then resumes.</span></li>
-        <li><span class="tag t-idea">Idea</span><a href="https://github.com/Taku-OS/taku-os/issues/96">#96 capability receipts</a><span>A machine-checked receipt before a capability is labelled <code>emulator_verified</code>.</span></li>
-      </ul>
-    </article>
-
-    <article class="card wide" aria-labelledby="c4">
-      <span class="tag t-idea">Idea</span>
-      <h3 id="c4">Open source, open hardware</h3>
-      <p>The whole path should be inspectable, from the sensor to the result. Taku OS is already Apache-2.0; this asks the surrounding parts to follow the same habits.</p>
-      <ul class="refs">
-        <li><span class="tag t-experiment">Experiment</span><span><b>Local first.</b> The ring signal is decoded on the phone, offline, and raw motion never leaves it.</span></li>
-        <li><span class="tag t-idea">Idea</span><span><b>Receipts over claims.</b> A label such as <code>emulator_verified</code> should come from a check anyone can re-run (#96).</span></li>
-        <li><span class="tag t-idea">Idea</span><span><b>Separate open apps.</b> Ring input, audio route, focus check and handoff each ship as their own small plugin, so any one can be swapped or removed. See the <a href="https://github.com/Taku-OS/taku-os-plugins">plugins repository</a>.</span></li>
-      </ul>
-    </article>
-
+<section id="moments" aria-labelledby="h-moments">
+  <p class="eyebrow light">Made for</p>
+  <h2 id="h-moments">The moments already in your day.</h2>
+  <p class="sub">It does not ask you to open an app. The intended routing: the ring knows which device you touched last and sends your voice there.</p>
+  <div class="moments">
+    <article><span class="tag t-works">In daily use, one person</span><h3>On a walk</h3><p>Phone in your pocket, earbuds in. Double tap, think out loud, triple tap. The agent files it, links it to the project it belongs to, and starts on it if you asked.</p><p class="path">ring → phone → voice session → agent memory</p></article>
+    <article><span class="tag t-experiment">Experiment</span><h3>At the desk, mid deep work</h3><p>You never leave the editor. The same tap routes to your desktop because it saw you there last. Ask whether the build is green and keep typing.</p><p class="path">most recently active device wins · "voice here" pins it</p></article>
+    <article><span class="tag t-idea">Idea</span><h3>Winding down at night</h3><p>The best ideas arrive late. Say them, do not start them. Agents carry the plan overnight and a morning brief has the result.</p><p class="path">capture, not work · morning digest</p></article>
   </div>
 </section>
 
-<section id="evidence" aria-labelledby="h-evidence">
-  <p class="eyebrow light">Evidence tiers</p>
-  <h2 id="h-evidence">What is actually proven.</h2>
-  <p class="sub">Taku keeps research, emulator and physical-device evidence apart. This is where each idea stands today. “Not run” means not run, not passed. Capability labels follow the <a href="capabilities.html">capability catalog</a>.</p>
-  <div class="tablewrap" role="region" aria-label="Evidence by idea" tabindex="0">
+<section id="together" aria-labelledby="h-together">
+  <p class="eyebrow light">Designed to work together</p>
+  <h2 id="h-together">Ear, hand, phone, brain.</h2>
+  <p class="sub">One system split across your ear, your hand, your phone and your own computer. Every piece is open source and swappable, so any one can be replaced or left out.</p>
+  <ol class="steps">
+    <li><h3>Ear · earbuds</h3><p>AirPods or any Bluetooth earbuds. Their own noise cancelling and microphones do the voice isolation. Already in your pocket.</p><span class="tag t-idea">Idea for Taku OS</span></li>
+    <li><h3>Hand · ring</h3><p>An Oura ring read over Bluetooth by NOOP, an offline open-source companion app. A double tap becomes a signed event. No cloud, no account.</p><span class="tag t-experiment">Experiment</span></li>
+    <li><h3>Phone</h3><p>A launcher holds the voice session in standby, with no microphone open until you tap. Audio goes straight to the voice model. On Taku OS this would sit next to the voice work already in review (#88).</p><span class="tag t-experiment">Experiment</span></li>
+    <li><h3>Brain · your stack</h3><p>An agent on your own machine, reached over your private network. It owns the tools, approvals and memory. Your models, your keys.</p><span class="tag t-works">In daily use, one person</span></li>
+  </ol>
+  <p class="sub" style="margin-top:22px;font-size:15px"><b>Honest note on the ring.</b> In our own use, double tap detection was unreliable at first (roughly one in five in October) and has improved since. It has not passed a recorded phone acceptance run, and nothing here claims how fast it responds. Treat it as an experiment. Any other input (an earbud stem squeeze is planned) could fill the same slot.</p>
+</section>
+
+<section id="flow" aria-labelledby="h-flow">
+  <p class="eyebrow light">Flow engineering</p>
+  <h2 id="h-flow">An interface that guards your attention.</h2>
+  <p class="sub">Most assistants compete for your focus. This one is built the other way round: a fixed, predictable surface, short-lived UI only when the moment calls for it, and a rule that the agent works on its own display.</p>
+  <div class="cards">
+    <article class="card"><span class="tag t-works">In daily use, one person</span><h3>Deterministic</h3><p>The same gesture every time: double tap talks, again mutes, three times ends. No wake word, no guessing. If something fails it says so instead of pretending.</p></article>
+    <article class="card"><span class="tag t-works">In daily use, one person</span><h3>Ephemeral</h3><p>A card for the answer you asked for, on the screen you are already looking at. It does not interrupt mid-sentence and it never reads out a backlog. Only verified results are spoken.</p></article>
+    <article class="card"><span class="tag t-experiment">Experiment</span><h3>Knows when not to talk</h3><p>Your own body signals, kept in a local store you own, would decide when to hold interruptions. Local only; not part of Taku OS and not proposed here as a feature.</p></article>
+    <article class="card dark wide" aria-labelledby="c-screen">
+      <span class="tag t-merged">Merged</span>
+      <h3 id="c-screen">The agent never takes your screen</h3>
+      <p>The Taku side of the same rule: people and agents work in parallel on separate displays. Each piece is one input and one visible result.</p>
+      <ul class="refs">
+        <li><span class="tag t-merged">Merged</span><span><a href="https://github.com/Taku-OS/taku-os/pull/89">#89 screen-owner focus check</a><br>Says which display owns focus. Verified on an emulator; not yet on a physical device.</span></li>
+        <li><span class="tag t-draft">Draft</span><span><a href="https://github.com/Taku-OS/taku-os/pull/94">#94 background-display input leaves display 0 focused</a><br>On an emulator, input to an overlay display moved focus off display 0; a display created with the right flags did not.</span></li>
+        <li><span class="tag t-idea">Idea</span><span><a href="https://github.com/Taku-OS/taku-os/issues/91">#91 focus-check issue</a><br>The report behind #94, seen on stock phones and not reproduced on hardware here.</span></li>
+        <li><span class="tag t-idea">Idea</span><span><a href="https://github.com/Taku-OS/taku-os/issues/92">#92 "Your turn" handoff</a><br>The agent pauses and hands one step to the person, then resumes.</span></li>
+        <li><span class="tag t-idea">Idea</span><span><a href="https://github.com/Taku-OS/taku-os/issues/96">#96 capability receipts</a><br>A machine-checked receipt before a capability is labelled <code>emulator_verified</code>.</span></li>
+      </ul>
+    </article>
+  </div>
+</section>
+
+<section id="stack" aria-labelledby="h-stack">
+  <p class="eyebrow light">The stack</p>
+  <h2 id="h-stack">Every layer is open.</h2>
+  <p class="sub">Honest status: this runs every day for one person. Some parts are solid, some are experiments with known bugs. Nothing below is shipped in Taku OS except the rows marked merged or draft.</p>
+  <div class="tablewrap" role="region" aria-label="Stack and status" tabindex="0">
     <table>
-      <thead><tr><th scope="col">Idea</th><th scope="col">Status</th><th scope="col">Source and offline tests</th><th scope="col">Emulator</th><th scope="col">Physical device</th></tr></thead>
+      <thead><tr><th scope="col">Layer</th><th scope="col">Project</th><th scope="col">What it does</th><th scope="col">Status</th></tr></thead>
       <tbody>
-        <tr><td class="k">Screen-owner focus check (#89)</td><td>Merged</td><td class="ok">Pass</td><td class="ok">Pass</td><td class="no">Not run</td></tr>
-        <tr><td class="k">Background-display focus test (#94)</td><td>Draft</td><td class="ok">Pass</td><td class="ok">Pass</td><td class="no">Not run</td></tr>
-        <tr><td class="k">Capability receipts (#96)</td><td>Idea, prototype exists</td><td>Prototype with offline tests</td><td class="no">Not run</td><td class="no">Not run</td></tr>
-        <tr><td class="k">“Your turn” handoff (#92)</td><td>Idea</td><td class="no">Not started</td><td class="no">Not run</td><td class="no">Not run</td></tr>
-        <tr><td class="k">Ring double tap</td><td>Experiment</td><td class="ok">Offline tests pass</td><td class="no">n/a</td><td class="no">Used by us; early detection unreliable; no recorded acceptance run</td></tr>
-        <tr><td class="k">Bring-your-own earbuds</td><td>Idea</td><td class="no">Not started</td><td class="no">Not run</td><td class="no">Not run</td></tr>
+        <tr><td class="k">Agent</td><td>Hermes Agent</td><td>Tools, memory, approvals, sessions. Runs on your machine with the models you pick. MIT.</td><td>In daily use, one person</td></tr>
+        <tr><td class="k">Voice</td><td><a href="https://github.com/kvnloo/z0live">z0live</a></td><td>Realtime voice broker: a voice model up front, a fast liaison, a persistent planner, cheaper workers behind. GPL-3.0.</td><td>In daily use, one person</td></tr>
+        <tr><td class="k">Ring</td><td>NOOP fork</td><td>Offline wearable companion. Detects ring taps and signs them to the broker with a nonce and an expiry.</td><td>Experiment</td></tr>
+        <tr><td class="k">Phone</td><td>Launcher forks</td><td>Hold the voice session in standby: no microphone open until you tap.</td><td>Experiment</td></tr>
+        <tr><td class="k">Ear</td><td>AirPods or any earbuds</td><td>Microphone, speaker and noise isolation. Stem squeeze as a second control is planned.</td><td>Planned</td></tr>
+        <tr><td class="k">Screen rules</td><td>Taku OS #89, #94</td><td>Focus check and the test that background-display input leaves display 0 focused.</td><td>Merged / Draft</td></tr>
+        <tr><td class="k">Evidence</td><td>Taku OS #96</td><td>Receipts before a capability is labelled verified. Prototype with offline tests; emulator and device runs not done.</td><td>Idea</td></tr>
       </tbody>
     </table>
   </div>
+  <p class="sub" style="margin-top:18px;font-size:15px">Evidence tiers, as Taku keeps them: source and offline checks, emulator, physical device. #89 and #94 pass the first two and have not been run on a physical device. Everything else on this page has no physical-device acceptance run.</p>
+</section>
+
+<section aria-labelledby="h-compare">
+  <p class="eyebrow light">Open versus closed</p>
+  <h2 id="h-compare">Same job, nothing new to buy.</h2>
+  <div class="tablewrap" role="region" aria-label="Closed voice device compared with bring your own" tabindex="0">
+    <table>
+      <thead><tr><th scope="col"></th><th scope="col">A closed voice device</th><th scope="col">Bring your own, open source</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Hardware</td><td>A new earpiece and ring to buy</td><td>Earbuds and a ring you already own</td></tr>
+        <tr><td class="k">Availability</td><td>Reserve and wait</td><td>From source, with rough edges</td></tr>
+        <tr><td class="k">Models</td><td>Whatever the maker chooses</td><td>Any provider or local model your agent supports</td></tr>
+        <tr><td class="k">Your data</td><td>The maker's cloud</td><td>Your machine and your private network</td></tr>
+        <tr><td class="k">Agents</td><td>The maker's integrations</td><td>Your agent, with every tool and skill you add</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="build" aria-labelledby="h-build">
+  <p class="eyebrow light">Build yours</p>
+  <h2 id="h-build">Four steps, one evening.</h2>
+  <p class="sub">This is how the personal build is put together, not a Taku OS install guide. Exact commands live in the <a href="https://github.com/kvnloo/z0live">z0live repository</a>; I have not re-run them for this page.</p>
+  <ol class="build">
+    <li><h3>Install an agent on your own machine</h3><p>A desktop, a mini PC or a server. This is the brain; pick your models.</p></li>
+    <li><h3>Run the voice broker</h3><p>It sits next to the agent and only answers on your private network.</p></li>
+    <li><h3>Pair your phone</h3><p>Install the launcher build, pair it once, allow the microphone while the screen is on, then enable standby.</p></li>
+    <li><h3>Pair the ring, then tap</h3><p>In NOOP, pair the ring and the gesture broker, arm it, calibrate with three double taps. Put your earbuds in. Double tap to talk, again to mute, three times to end.</p></li>
+  </ol>
 </section>
 
 <section aria-labelledby="h-help">
@@ -305,7 +348,7 @@ footer p{max-width:80ch;margin:0 0 8px}
     <div>
       <p class="eyebrow">Take part</p>
       <h2 id="h-help">Tell us which one is wrong.</h2>
-      <p>If you have a different ring, other earbuds or a phone where focus behaves differently, a compatibility report with the exact steps is worth more than agreement. Failures too.</p>
+      <p>A different ring, other earbuds, or a phone where focus behaves differently: a compatibility report with exact steps is worth more than agreement. Failures too.</p>
     </div>
     <div class="links">
       <a class="btn" href="https://github.com/Taku-OS/taku-os/issues/new?template=compatibility-report.yml">Report compatibility</a>
@@ -319,7 +362,7 @@ footer p{max-width:80ch;margin:0 0 8px}
 
 <footer>
   <div class="wrap">
-    <p>Status of every pull request and issue above was checked on GitHub on 2026-11-30 and will go stale. Check the linked page before relying on it.</p>
+    <p>Concepts adapted from Project Kairos, a do-it-yourself build by one person on top of an open-source agent. Not affiliated with any hardware company. Status of every Taku pull request and issue above was checked on GitHub on 2026-11-30 and will go stale.</p>
     <p>Community concept page, not official Taku content. It uses the colours, radii and type stacks of taku.ai, loads nothing from the network and sets no cookies. English only.</p>
     <p><a href="index.html">Foundation record</a> · <a href="capabilities.html">Capability catalog</a> · <a href="../PHILOSOPHY.md">Philosophy</a></p>
   </div>
