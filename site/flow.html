@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Taku OS · Flow engineering for an agent phone (concept)</title>
+<meta name="description" content="Concept page: a ring, your own earbuds and an agent that never takes the screen you are using. Each idea is labelled merged, draft, experiment or idea, with its pull request or issue.">
+<style>
+/* Tokens taken from the live taku.ai stylesheet (colours, radii, font stacks). No external files, fonts or scripts. */
+:root{
+  --ink:#16140f;--canvas:#eeece7;--hairline:#e6ddcf;--hairline-strong:#dcd5ca;
+  --accent:#ff5a1f;--accent-lit:#ff9153;--accent-deep:#865936;
+  --night:#0a0a0a;--panel:#141412;--panel-2:#1b1b1b;
+  --muted:#5b564c;--muted-night:#b4b0a6;--card:#faf9f6;
+  --green:#46c98a;--blue:#5b9bff;--amber:#ff9d4d;--violet:#a98bff;
+  --r-sm:8px;--r-md:12px;--r-lg:16px;--r-xl:28px;--pill:99px;
+  --site-max:1240px;--gutter:clamp(20px,3.2vw,40px);
+  --display:"Space Grotesk",ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --body:"Hanken Grotesk",ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --serif:"Instrument Serif",Georgia,"Times New Roman",serif;
+  --mono:"JetBrains Mono","SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--canvas);color:var(--ink);font:16px/1.65 var(--body);overflow-x:clip}
+a{color:var(--accent-deep);text-underline-offset:3px}
+a:hover{color:var(--ink)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:4px}
+.skip{position:absolute;left:12px;top:-60px;background:var(--canvas);color:var(--ink);padding:10px 16px;border-radius:var(--pill);z-index:10}
+.skip:focus{top:12px}
+.wrap{max-width:var(--site-max);margin:0 auto;padding:0 var(--gutter)}
+code{font-family:var(--mono);font-size:.9em}
+
+/* Floating nav pill, as on taku.ai */
+.nav{position:relative;z-index:2;padding-top:12px}
+.nav .bar{display:flex;align-items:center;gap:20px;justify-content:space-between;background:var(--panel);border-radius:var(--r-xl);padding:10px 12px 10px 20px;box-shadow:0 8px 30px #0006}
+.nav .logo{font:700 26px/1 var(--display);letter-spacing:-.04em;color:var(--canvas);text-decoration:none;display:flex;align-items:center;gap:8px}
+.nav .logo i{width:22px;height:22px;border-radius:6px;background:var(--canvas);position:relative;display:inline-block}
+.nav .logo i::after{content:"";position:absolute;right:3px;bottom:3px;width:9px;height:9px;border-radius:50%;background:var(--accent)}
+.nav ul{display:flex;gap:6px;list-style:none;margin:0;padding:0;flex-wrap:wrap;justify-content:center}
+.nav ul a{color:var(--muted-night);text-decoration:none;font-weight:500;font-size:15px;padding:8px 12px;border-radius:var(--pill);display:inline-block}
+.nav ul a:hover{color:var(--canvas);background:var(--panel-2)}
+.btn{display:inline-block;font:600 15px/1 var(--body);text-decoration:none;border-radius:var(--r-md);padding:14px 18px;background:var(--canvas);color:var(--ink)}
+.btn:hover{background:#fff;color:var(--ink)}
+.btn.dark{background:var(--ink);color:var(--canvas);border-radius:var(--pill)}
+.btn.dark:hover{background:#000;color:#fff}
+
+/* Hero (dark, like the taku.ai home) */
+.hero{background:var(--night);color:var(--canvas);background-image:radial-gradient(ellipse at 50% 55%,#17171f 0,#0a0a0a 70%);padding-bottom:84px}
+.eyebrow{font:500 13px/1.4 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted-night);display:flex;align-items:center;gap:10px;margin:0}
+.eyebrow::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
+.hero h1{font:500 clamp(40px,6.6vw,84px)/1.02 var(--display);letter-spacing:-.04em;margin:28px 0 24px;max-width:15ch}
+.hero h1 em{font:italic 400 1.08em/1 var(--serif);letter-spacing:-.01em;color:var(--accent-lit)}
+.hero .lede{font-size:clamp(17px,1.7vw,21px);color:var(--muted-night);max-width:62ch;margin:0 0 30px}
+.hero .lede b{color:var(--canvas);font-weight:600}
+.hero .cta{display:flex;gap:12px;flex-wrap:wrap}
+.hero .cta .ghost{background:transparent;color:var(--canvas);border:1px solid #ffffff33;border-radius:var(--pill)}
+.hero .cta .ghost:hover{background:var(--panel-2);color:#fff}
+.hero-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:40px;align-items:center;padding-top:72px}
+
+/* Concept diagram (inline SVG, decorative) */
+.diagram{background:var(--panel);border:1px solid #ffffff1a;border-radius:var(--r-xl);padding:26px}
+.diagram svg{width:100%;height:auto;display:block}
+.diagram figcaption{font-size:13px;color:var(--muted-night);margin-top:14px}
+.ring-pulse{transform-origin:center;transform-box:fill-box;animation:pulse 2.4s ease-out infinite}
+.ring-pulse.b{animation-delay:.35s}
+@keyframes pulse{0%{opacity:.8;transform:scale(.6)}70%,100%{opacity:0;transform:scale(1.5)}}
+
+/* Sections */
+section{padding:88px 0 0}
+section h2{font:500 clamp(30px,4.2vw,52px)/1.08 var(--display);letter-spacing:-.04em;margin:18px 0 16px;max-width:20ch}
+section .sub{font-size:18px;color:var(--muted);max-width:66ch;margin:0 0 36px}
+.eyebrow.light{color:var(--muted)}
+
+/* Status tags: label text always present, colour is secondary */
+.legend{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 28px;padding:0;list-style:none}
+.tag{display:inline-flex;align-items:center;gap:8px;font:600 12px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;padding:7px 11px;border-radius:var(--pill);border:1px solid var(--hairline-strong);background:var(--card);color:var(--ink);white-space:nowrap}
+.tag::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.t-merged{--c:var(--green)}.t-draft{--c:var(--blue)}.t-experiment{--c:var(--amber)}.t-idea{--c:var(--violet)}
+.hero .tag{background:var(--panel-2);border-color:#ffffff22;color:var(--canvas)}
+
+/* Flow steps */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;list-style:none;margin:0;padding:0;counter-reset:s}
+.steps li{background:var(--card);border:1px solid var(--hairline);border-radius:var(--r-lg);padding:22px;display:flex;flex-direction:column;gap:10px;counter-increment:s;position:relative}
+.steps li::before{content:counter(s,decimal-leading-zero);font:500 13px var(--mono);color:var(--accent-deep)}
+.steps h3{font:600 20px/1.2 var(--display);letter-spacing:-.02em;margin:0}
+.steps p{margin:0;color:var(--muted);font-size:15px;flex:1}
+
+/* Concept cards */
+.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+.card{background:var(--card);border:1px solid var(--hairline);border-radius:var(--r-xl);padding:30px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.card h3{font:500 28px/1.12 var(--display);letter-spacing:-.03em;margin:0}
+.card p{margin:0}
+.card .not{font-size:14.5px;color:var(--muted);border-left:3px solid var(--hairline-strong);padding-left:14px}
+.card .not b{color:var(--ink)}
+.card ul.refs{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.card .tag:first-child{align-self:flex-start}
+.card ul.refs li{display:grid;grid-template-columns:128px 1fr;column-gap:16px;row-gap:2px;align-items:start;border-top:1px solid var(--hairline);padding-top:12px}
+.card ul.refs li>.tag{grid-column:1;grid-row:1/span 2;justify-self:start}
+.card ul.refs li>:not(.tag){grid-column:2}
+@media(max-width:760px){.card ul.refs li{grid-template-columns:1fr}.card ul.refs li>.tag,.card ul.refs li>:not(.tag){grid-column:1;grid-row:auto}}
+.card ul.refs a{font-weight:600}
+.card.dark{background:var(--ink);color:var(--canvas);border-color:var(--ink)}
+.card.dark .not{color:var(--muted-night);border-color:#ffffff33}.card.dark .not b{color:var(--canvas)}
+.card.dark a{color:var(--accent-lit)}.card.dark a:hover{color:#fff}
+.card.dark ul.refs li{border-color:#ffffff22}
+.card.dark .tag{background:var(--panel-2);border-color:#ffffff22;color:var(--canvas)}
+.card.wide{grid-column:1/-1}
+
+/* Evidence table */
+.tablewrap{overflow-x:auto;border:1px solid var(--hairline);border-radius:var(--r-lg);background:var(--card)}
+table{border-collapse:collapse;width:100%;min-width:720px;font-size:15px}
+th,td{text-align:left;padding:14px 16px;border-bottom:1px solid var(--hairline);vertical-align:top}
+th{font:600 12px/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:var(--canvas)}
+tr:last-child td{border-bottom:0}
+td.k{font-weight:600}
+.ok{font-weight:600}.no{color:var(--muted)}
+
+/* Closing */
+.cta-band{background:var(--night);color:var(--canvas);border-radius:var(--r-xl);padding:44px;display:grid;grid-template-columns:1.4fr 1fr;gap:30px;align-items:center}
+.cta-band h2{margin:0 0 12px;font-size:clamp(28px,3.4vw,42px);color:var(--canvas)}
+.cta-band p{color:var(--muted-night);margin:0}
+.cta-band .links{display:flex;flex-direction:column;gap:10px}
+.cta-band .links a{display:block;text-align:center}
+footer{padding:48px 0 64px;font-size:14px;color:var(--muted)}
+footer p{max-width:80ch;margin:0 0 8px}
+
+@media(max-width:980px){
+  .hero-grid,.cta-band{grid-template-columns:1fr}
+  .steps{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:760px){
+  .nav ul{display:none}
+  .cards{grid-template-columns:1fr}
+  .card{padding:24px}
+  .steps{grid-template-columns:1fr}
+  section{padding-top:64px}
+  .cta-band{padding:28px}
+  .hero-grid{padding-top:44px}
+  .diagram{padding:12px;border-radius:var(--r-lg)}
+  .diagram figcaption{padding:0 6px 4px}
+}
+@media(prefers-reduced-motion:reduce){
+  .ring-pulse{animation:none;opacity:.35}
+  *{transition:none!important;scroll-behavior:auto!important}
+}
+</style>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="hero">
+  <div class="wrap">
+    <nav class="nav" aria-label="Taku OS">
+      <div class="bar">
+        <a class="logo" href="index.html"><i aria-hidden="true"></i>Taku OS</a>
+        <ul>
+          <li><a href="index.html">Foundation</a></li>
+          <li><a href="capabilities.html">Capabilities</a></li>
+          <li><a href="#concepts">Concepts</a></li>
+          <li><a href="#evidence">Evidence</a></li>
+        </ul>
+        <a class="btn" href="https://github.com/Taku-OS/taku-os">GitHub</a>
+      </div>
+    </nav>
+
+    <div class="hero-grid" id="top">
+      <div>
+        <p class="eyebrow">Concept page · community proposal · not shipped</p>
+        <h1>An agent phone that never takes <em>your</em> screen.</h1>
+        <p class="lede">Flow engineering for an open phone: a ring or your own earbuds start and carry the conversation, the agent works on its own display, and it hands one step back only when it is <b>your turn</b>. Open source, open hardware, receipts instead of claims.</p>
+        <div class="cta">
+          <a class="btn" href="#concepts">See the four ideas</a>
+          <a class="btn ghost" href="#evidence">What is actually proven</a>
+        </div>
+      </div>
+
+      <figure class="diagram" style="margin:0">
+        <svg viewBox="0 0 520 300" role="img" aria-labelledby="dg-t dg-d">
+          <title id="dg-t">Ring and earbuds drive the agent; your screen stays yours</title>
+          <desc id="dg-d">Left: a ring sends a double tap. Middle: earbuds carry speech in both directions. Right: two displays. Display 0 is yours and stays in focus. The agent works on a second display and hands a step back with a your-turn note.</desc>
+          <g fill="none" stroke="#eeece7" stroke-width="2">
+            <circle cx="70" cy="70" r="26"/>
+            <circle cx="70" cy="70" r="14" stroke="#ff9153"/>
+            <circle class="ring-pulse" cx="70" cy="70" r="30" stroke="#ff9153"/>
+            <circle class="ring-pulse b" cx="70" cy="70" r="30" stroke="#ff9153"/>
+            <path d="M158 70h60" stroke-dasharray="4 6"/>
+            <path d="M70 134v22" stroke-dasharray="4 6"/>
+            <rect x="216" y="30" width="120" height="80" rx="16"/>
+            <rect x="372" y="20" width="120" height="196" rx="18" stroke="#ff9153"/>
+            <rect x="388" y="36" width="88" height="140" rx="8" stroke="#b4b0a6" stroke-dasharray="3 5"/>
+            <path d="M336 70h36" stroke-dasharray="4 6"/>
+          </g>
+          <g fill="#eeece7" font-family="Space Grotesk,ui-sans-serif,system-ui,sans-serif" font-size="13">
+            <text x="70" y="124" text-anchor="middle">Ring</text>
+            <text x="276" y="76" text-anchor="middle" font-size="14">Earbuds</text>
+            <text x="276" y="132" text-anchor="middle" fill="#b4b0a6">your mic + speaker</text>
+            <text x="432" y="104" text-anchor="middle" fill="#b4b0a6">Display 0</text>
+            <text x="432" y="124" text-anchor="middle">yours</text>
+            <text x="432" y="238" text-anchor="middle" fill="#ff9153">agent display</text>
+            <text x="190" y="62" text-anchor="middle" fill="#b4b0a6" font-size="11">voice</text>
+          </g>
+          <g fill="#16140f" stroke="#ff9153" stroke-width="2">
+            <rect x="140" y="236" width="170" height="44" rx="22" fill="#1b1b1b"/>
+          </g>
+          <text x="225" y="263" fill="#eeece7" font-family="Space Grotesk,ui-sans-serif,system-ui,sans-serif" font-size="14" text-anchor="middle">Your turn →</text>
+          <path d="M310 258h62" stroke="#ff9153" stroke-width="2" stroke-dasharray="4 6" fill="none"/>
+          <text x="70" y="176" text-anchor="middle" fill="#b4b0a6" font-family="Space Grotesk,ui-sans-serif,system-ui,sans-serif" font-size="11">double tap</text>
+        </svg>
+        <figcaption>Concept sketch, not a screenshot. Nothing here is a Taku OS feature yet.</figcaption>
+      </figure>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+
+<section aria-labelledby="h-flow">
+  <p class="eyebrow light">How a turn would go</p>
+  <h2 id="h-flow">One input, one visible result.</h2>
+  <p class="sub">The same rule Taku already states: people and agents work in parallel on separate displays, and an input gets a visible, checkable result.</p>
+  <ol class="steps">
+    <li><h3>Double tap</h3><p>A ring gesture starts a voice turn. A triple tap ends it. Your phone screen is not touched.</p><span class="tag t-experiment">Experiment</span></li>
+    <li><h3>Talk in your own earbuds</h3><p>AirPods or any Bluetooth earbuds are the agent's mic and speaker. The phone can stay in your pocket.</p><span class="tag t-idea">Idea</span></li>
+    <li><h3>Work on its own display</h3><p>The agent acts on a background display and checks that display 0 kept focus before and after.</p><span class="tag t-merged">Merged</span> </li>
+    <li><h3>Hand back, with a receipt</h3><p>When it needs you, it pauses and says <q>your turn</q>. A claim is only labelled verified when a receipt backs it.</p><span class="tag t-idea">Idea</span></li>
+  </ol>
+</section>
+
+<section id="concepts" aria-labelledby="h-concepts">
+  <p class="eyebrow light">Four concepts</p>
+  <h2 id="h-concepts">What we would like Taku OS to be able to do.</h2>
+  <p class="sub">Each card says what it is, what state it is really in, and what is not proven. Status words: </p>
+  <ul class="legend" aria-label="Status legend">
+    <li><span class="tag t-merged">Merged</span></li>
+    <li><span class="tag t-draft">Draft</span></li>
+    <li><span class="tag t-experiment">Experiment</span></li>
+    <li><span class="tag t-idea">Idea</span></li>
+  </ul>
+
+  <div class="cards">
+
+    <article class="card" aria-labelledby="c1">
+      <span class="tag t-experiment">Experiment</span>
+      <h3 id="c1">A wearable as an input</h3>
+      <p>An Oura ring double tap starts a voice turn; a triple tap ends it. The open NOOP app decodes the ring's motion on the phone, offline, with no cloud account, and sends only a small event to the agent.</p>
+      <p class="not"><b>Honest limits.</b> In our own use the double tap was unreliable at first (roughly one in five in October) and has improved since. It has not passed a recorded phone acceptance run. Treat it as an experiment, and a ring is only one possible input.</p>
+      <ul class="refs"><li><span class="tag t-experiment">Experiment</span><span>Lives in our own fork; no Taku pull request yet.</span></li></ul>
+    </article>
+
+    <article class="card" aria-labelledby="c2">
+      <span class="tag t-idea">Idea</span>
+      <h3 id="c2">Bring your own audio</h3>
+      <p>Any earbuds are the agent's microphone and speaker, and the phone screen is left alone. You keep reading, typing or watching on display 0 while the agent talks in your ear.</p>
+      <p class="not"><b>Honest limits.</b> Not tried on Taku OS. It would build on the voice work already in review rather than replace it, and needs real-device checks for the microphone indicator, standby and screen-off behaviour.</p>
+      <ul class="refs"><li><span class="tag t-draft">Draft</span><a href="https://github.com/Taku-OS/taku-os/pull/88">#88 Live Mode: full-duplex voice, standby and lock-screen wake</a><span>(by another contributor, related)</span></li></ul>
+    </article>
+
+    <article class="card dark wide" aria-labelledby="c3">
+      <span class="tag t-merged">Merged</span>
+      <h3 id="c3">Flow engineering: the agent never takes the screen you are using</h3>
+      <p>Four small pieces, each one input and one visible result. The first is in the repository; the rest are open, with their status shown as it really is.</p>
+      <ul class="refs">
+        <li><span class="tag t-merged">Merged</span><a href="https://github.com/Taku-OS/taku-os/pull/89">#89 screen-owner focus check</a><span>An extension that says which display owns focus. Verified on an emulator; not yet on a physical device.</span></li>
+        <li><span class="tag t-draft">Draft</span><a href="https://github.com/Taku-OS/taku-os/pull/94">#94 background-display input leaves display 0 focused</a><span>A host script and tests. On an emulator, input to an overlay display moved focus off display 0; a display created with the right flags did not.</span></li>
+        <li><span class="tag t-idea">Idea</span><a href="https://github.com/Taku-OS/taku-os/issues/91">#91 focus-check issue</a><span>The report behind #94: it was seen on stock phones, which has not been reproduced on hardware here.</span></li>
+        <li><span class="tag t-idea">Idea</span><a href="https://github.com/Taku-OS/taku-os/issues/92">#92 "Your turn" handoff</a><span>The agent pauses and hands one step to the person, then resumes.</span></li>
+        <li><span class="tag t-idea">Idea</span><a href="https://github.com/Taku-OS/taku-os/issues/96">#96 capability receipts</a><span>A machine-checked receipt before a capability is labelled <code>emulator_verified</code>.</span></li>
+      </ul>
+    </article>
+
+    <article class="card wide" aria-labelledby="c4">
+      <span class="tag t-idea">Idea</span>
+      <h3 id="c4">Open source, open hardware</h3>
+      <p>The whole path should be inspectable, from the sensor to the result. Taku OS is already Apache-2.0; this asks the surrounding parts to follow the same habits.</p>
+      <ul class="refs">
+        <li><span class="tag t-experiment">Experiment</span><span><b>Local first.</b> The ring signal is decoded on the phone, offline, and raw motion never leaves it.</span></li>
+        <li><span class="tag t-idea">Idea</span><span><b>Receipts over claims.</b> A label such as <code>emulator_verified</code> should come from a check anyone can re-run (#96).</span></li>
+        <li><span class="tag t-idea">Idea</span><span><b>Separate open apps.</b> Ring input, audio route, focus check and handoff each ship as their own small plugin, so any one can be swapped or removed. See the <a href="https://github.com/Taku-OS/taku-os-plugins">plugins repository</a>.</span></li>
+      </ul>
+    </article>
+
+  </div>
+</section>
+
+<section id="evidence" aria-labelledby="h-evidence">
+  <p class="eyebrow light">Evidence tiers</p>
+  <h2 id="h-evidence">What is actually proven.</h2>
+  <p class="sub">Taku keeps research, emulator and physical-device evidence apart. This is where each idea stands today. “Not run” means not run, not passed. Capability labels follow the <a href="capabilities.html">capability catalog</a>.</p>
+  <div class="tablewrap" role="region" aria-label="Evidence by idea" tabindex="0">
+    <table>
+      <thead><tr><th scope="col">Idea</th><th scope="col">Status</th><th scope="col">Source and offline tests</th><th scope="col">Emulator</th><th scope="col">Physical device</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Screen-owner focus check (#89)</td><td>Merged</td><td class="ok">Pass</td><td class="ok">Pass</td><td class="no">Not run</td></tr>
+        <tr><td class="k">Background-display focus test (#94)</td><td>Draft</td><td class="ok">Pass</td><td class="ok">Pass</td><td class="no">Not run</td></tr>
+        <tr><td class="k">Capability receipts (#96)</td><td>Idea, prototype exists</td><td>Prototype with offline tests</td><td class="no">Not run</td><td class="no">Not run</td></tr>
+        <tr><td class="k">“Your turn” handoff (#92)</td><td>Idea</td><td class="no">Not started</td><td class="no">Not run</td><td class="no">Not run</td></tr>
+        <tr><td class="k">Ring double tap</td><td>Experiment</td><td class="ok">Offline tests pass</td><td class="no">n/a</td><td class="no">Used by us; early detection unreliable; no recorded acceptance run</td></tr>
+        <tr><td class="k">Bring-your-own earbuds</td><td>Idea</td><td class="no">Not started</td><td class="no">Not run</td><td class="no">Not run</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section aria-labelledby="h-help">
+  <div class="cta-band">
+    <div>
+      <p class="eyebrow">Take part</p>
+      <h2 id="h-help">Tell us which one is wrong.</h2>
+      <p>If you have a different ring, other earbuds or a phone where focus behaves differently, a compatibility report with the exact steps is worth more than agreement. Failures too.</p>
+    </div>
+    <div class="links">
+      <a class="btn" href="https://github.com/Taku-OS/taku-os/issues/new?template=compatibility-report.yml">Report compatibility</a>
+      <a class="btn" href="https://github.com/Taku-OS/taku-os/issues/new?template=capability-proposal.yml">Propose a capability</a>
+      <a class="btn dark" style="background:#1b1b1b" href="https://github.com/Taku-OS/taku-os/blob/main/CONTRIBUTING.md">How to contribute</a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Status of every pull request and issue above was checked on GitHub on 2026-11-30 and will go stale. Check the linked page before relying on it.</p>
+    <p>Community concept page, not official Taku content. It uses the colours, radii and type stacks of taku.ai, loads nothing from the network and sets no cookies. English only.</p>
+    <p><a href="index.html">Foundation record</a> · <a href="capabilities.html">Capability catalog</a> · <a href="../PHILOSOPHY.md">Philosophy</a></p>
+  </div>
+</footer>
+</body>
+</html>
