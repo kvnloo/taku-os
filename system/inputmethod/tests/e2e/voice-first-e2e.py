@@ -13,6 +13,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 IME = "org.agentos.inputmethod"
 AUDIO = "org.agentos.audio"
 checks, failures = [], []
+display0_seen = set()  # packages seen on display 0 in every UI dump
 
 
 def sh(*args, check=False, timeout=60):
@@ -52,6 +53,8 @@ def nodes(display):
     root = ET.fromstring(xml)
     found = []
     for disp in root.iter("display"):
+        if disp.get("id") == "0":
+            display0_seen.update(n.get("package", "") for n in disp.iter("node"))
         if disp.get("id") == str(display):
             for n in disp.iter("node"):
                 found.append(n.attrib)
@@ -83,7 +86,7 @@ def shot(sf_id, name):
 before_focus = focus0()
 record("display0 focus recorded before", before_focus is not None, str(before_focus))
 
-scr = subprocess.Popen(["scrcpy", "-s", SERIAL, "--new-display=1080x2340/420", "--no-audio", "--no-window", "--no-playback",
+scr = subprocess.Popen(["scrcpy", "-s", SERIAL, "--new-display=1080x2340/420", "--no-vd-system-decorations", "--no-audio", "--no-window", "--no-playback",
                         "--max-fps=2", "--video-bit-rate=200K", "--record=/dev/null", "--record-format=mkv"],
                        stdout=open(OUT / "scrcpy.log", "w"), stderr=subprocess.STDOUT)
 display = None
@@ -110,15 +113,25 @@ try:
     # Voice-first settings page renders on the virtual display.
     vf = "content://org.agentos.inputmethod.voice-first"
     provider(vf, "set", '{"enabled":true,"mode":"DIRECT"}')
-    sh("shell", f"am start --display {display} -W -f 0x10000000 -n {IME}/org.fcitx.fcitx5.android.input.voice.VoiceFirstSettingsActivity")
-    title = find(display, "Voice first")
-    record("voice-first page renders title", title is not None)
-    ask = find(display, "Start in Ask: speak an intent")
-    say = find(display, "Start in Say: dictate verbatim")
-    sw = find(display, "Use voice first")
+    # One UI's launcher can bring its Recents task to the front of a fresh virtual display a few
+    # seconds after launch, covering the page. Read every node from one dump and relaunch if covered.
+    want = ["Voice first", "Start in Ask: speak an intent", "Start in Say: dictate verbatim", "Use voice first"]
+    statuses = ["Taku Audio is ready.", "Taku Audio is not available here, so the keyboard shows as usual."]
+    page = {}
+    for attempt in range(4):
+        sh("shell", f"am start --display {display} -W -f 0x10000000 -n {IME}/org.fcitx.fcitx5.android.input.voice.VoiceFirstSettingsActivity")
+        for _ in range(5):
+            by_text = {n.get("text", ""): n for n in nodes(display)}
+            page = {t: by_text[t] for t in want + statuses if t in by_text}
+            if all(t in page for t in want):
+                break
+            time.sleep(1)
+        if all(t in page for t in want):
+            break
+    record("voice-first page renders title", "Voice first" in page, f"launch attempts={attempt + 1}")
+    ask, say, sw = (page.get(t) for t in want[1:])
     record("voice-first page shows mode radios and switch", ask and say and sw)
-    avail_text = "Taku Audio is ready." if audio_ok else "Taku Audio is not available here, so the keyboard shows as usual."
-    status = find(display, "Taku Audio is ready.", tries=2) or find(display, "Taku Audio is not available here, so the keyboard shows as usual.", tries=2)
+    status = next((page[t] for t in statuses if t in page), None)
     record("voice-first page shows Taku Audio availability", status is not None, status.get("text") if status else "")
     shot(sf_id, "voice-first-before.png")
     if ask:
@@ -159,7 +172,11 @@ try:
 
     sh("shell", f"am force-stop {AUDIO}"); sh("shell", f"am force-stop {IME}")
     after_focus = focus0()
-    record("display0 focus unchanged", after_focus == before_focus, f"{before_focus} -> {after_focus}")
+    # Display 0 belongs to the person (and other apps on a shared canary may change its focus), so the
+    # invariant is that nothing from this test ever ran there: no org.agentos activity on display 0.
+    ours0 = [f for f in display0_seen if f and f.startswith(("org.agentos.", "org.fcitx."))]
+    record("display0 untouched (no test activity on display 0)", not ours0 and not (after_focus or "").startswith("org.agentos."),
+           f"{before_focus} -> {after_focus}; ours={ours0}")
 finally:
     scr.terminate()
     try:
