@@ -31,6 +31,8 @@ adb shell content call --uri content://org.agentos.inputmethod.voice-first --met
 adb shell am start -n org.agentos.inputmethod/org.fcitx.fcitx5.android.input.voice.VoiceFirstSettingsActivity
 ```
 
+Device E2E (not in CI): `ANDROID_SERIAL=<serial> python3 system/inputmethod/tests/e2e/voice-first-e2e.py <out-dir>` installs the IME and Taku Audio, opens both settings pages on a scrcpy virtual display, checks that GUI changes reach the CLI and back, checks that display 0 stays untouched, uninstalls both apps and writes a JSON receipt.
+
 Anyone may `read`. Only shell, root, system and the IME may `set`. The settings page is also linked from the IME settings. `VoiceFirstTest` covers the password detector, the field surface choice and the strip state machine.
 
 On 2026-12-07 the arm64 build (code 10072) was installed on a stock Galaxy S22+ (Android 16, no Taku Audio). `read` returned `{"enabled":true,"mode":"DIRECT","available":false}`, so the keyboard stayed as designed. `set` with `COMMAND`, then `DIRECT`, applied. An unknown mode and any extras were rejected with `INVALID_ARGUMENT`. The default IME was not changed, and the APK was uninstalled afterwards.

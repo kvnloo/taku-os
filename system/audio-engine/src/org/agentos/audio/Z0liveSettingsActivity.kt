@@ -73,7 +73,7 @@ class Z0liveSettingsActivity : Activity() {
         rendering = true
         enabled.isChecked = snapshot["enabled"] == true
         rendering = false
-        val endpoints = (snapshot["endpoints"] as? List<*>).orEmpty().joinToString(", ")
+        val endpoints = (snapshot["endpoints"] as? List<*>).orEmpty().joinToString(", ").ifEmpty { ui.s("audio_z0live_no_endpoints") }
         state.text = ui.s(if (snapshot["configured"] == true) "audio_z0live_token_saved" else "audio_z0live_token_missing",
             snapshot["masked"] ?: "", endpoints)
         val status = snapshot["status"] as? Map<*, *>

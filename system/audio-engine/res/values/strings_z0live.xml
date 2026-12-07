@@ -20,6 +20,7 @@
     <string name="audio_z0live_remote" formatted="true">Connected: %1$s (z0live %2$s)</string>
     <string name="audio_z0live_local" formatted="true">Using on-device voice: %1$s</string>
     <string name="audio_z0live_unprobed">Not checked yet</string>
+    <string name="audio_z0live_no_endpoints">no broker address</string>
     <string name="audio_z0live_working">Working…</string>
     <string name="audio_z0live_failed">z0live settings did not change</string>
     <string name="audio_z0live_cli">Agents: content call --uri content://org.agentos.audio.open-access --method z0live --arg \'{\"action\":\"read\"}\' (probe, setEnabled, setEndpoints, saveToken, removeToken).</string>
