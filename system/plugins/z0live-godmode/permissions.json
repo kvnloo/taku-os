@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "plugin": "org.taku.z0live-godmode",
+  "gate": {
+    "authority": "content://org.agentos.assistant.permissions",
+    "method": "check",
+    "scope": "taku.root",
+    "defaultMode": "deny",
+    "enforcedBy": "taku_godmode socket (peer UID, App Permission Center)"
+  },
+  "confirmation": {
+    "kind": "biometric",
+    "authenticators": [
+      "BIOMETRIC_STRONG",
+      "DEVICE_CREDENTIAL"
+    ],
+    "activity": "org.taku.plugins.ui/.ConfirmActivity",
+    "receipt": "/data/user/0/org.taku.plugins.ui/files/confirm/<nonce>",
+    "nonceBytes": 16,
+    "timeoutSeconds": 30
+  },
+  "tools": {
+    "godmode_status": {
+      "tier": "read",
+      "confirm": "never"
+    },
+    "system_toggle": {
+      "tier": "privileged",
+      "confirm": "always"
+    },
+    "trigger_list": {
+      "tier": "read",
+      "confirm": "never"
+    },
+    "trigger_set": {
+      "tier": "privileged",
+      "confirm": "unless-route-off"
+    },
+    "trigger_fire": {
+      "tier": "route",
+      "confirm": "never"
+    }
+  },
+  "toggles": [
+    "wifi",
+    "bluetooth",
+    "airplane",
+    "dnd",
+    "location",
+    "mobile-data"
+  ],
+  "triggers": {
+    "sources": [
+      "wake-word",
+      "ring",
+      "double-tap"
+    ],
+    "routes": [
+      "off",
+      "z0live-probe",
+      "voice-direct",
+      "voice-command",
+      "audio-host"
+    ],
+    "default": "off"
+  }
+}

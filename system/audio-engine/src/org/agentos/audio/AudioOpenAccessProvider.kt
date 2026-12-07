@@ -46,6 +46,7 @@ class AudioOpenAccessProvider : ContentProvider() {
             ?: return envelope(JSONObject().put("ok", false).put("code", "CONFIG_UNAVAILABLE").put("message", "Voice configuration is temporarily unavailable"))
         val identity = Binder.clearCallingIdentity()
         try {
+            if (method == "z0live") return z0live(appContext, callerUid, arg, extras)
             if (method != "settings") throw AudioSettings.failure("UNSUPPORTED_OPERATION")
             if (extras != null && !extras.isEmpty) throw AudioSettings.failure("INVALID_ARGUMENT")
             val command = AudioSettings.decode(arg)
@@ -87,6 +88,26 @@ class AudioOpenAccessProvider : ContentProvider() {
         } finally {
             Binder.restoreCallingIdentity(identity)
         }
+    }
+
+    /**
+     * `--method z0live`: read/probe/setEnabled/setEndpoints for App Permission Center `taku.control`
+     * holders; saveToken/removeToken stay with trusted callers, because a replaced broker token or
+     * endpoint+token pair would route the user's voice turns to someone else's broker.
+     */
+    private fun z0live(context: Context, uid: Int, arg: String?, extras: Bundle?): Bundle = try {
+        if (extras != null && !extras.isEmpty) throw AudioFailure("INVALID_ARGUMENT", "Extras are not accepted")
+        val command = Z0liveCommand.decode(arg)
+        val trusted = isTrustedCaller(context, uid)
+        if (!trusted && (command.isCredential || command is Z0liveCommand.SetEndpoints)) {
+            envelope(JSONObject().put("ok", false).put("code", "PERMISSION_DENIED").put("message", "z0live broker changes require Taku Audio settings"))
+        } else if (!trusted && !isControlGranted(context, uid)) {
+            envelope(JSONObject().put("ok", false).put("code", "PERMISSION_DENIED").put("message", "Voice access denied by App Permission Center"))
+        } else {
+            envelope(JSONObject().put("ok", true).put("result", JSONObject(Z0liveStore.execute(context, command))))
+        }
+    } catch (error: AudioFailure) {
+        envelope(JSONObject().put("ok", false).put("code", error.code).put("message", error.message))
     }
 
     private fun envelope(value: JSONObject) = Bundle().apply { putString("result", value.toString()) }

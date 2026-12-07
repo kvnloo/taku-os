@@ -102,6 +102,8 @@ class AudioHomeActivity : Activity() {
         ui.navigation(features, ui.s("audio_home_reading"), ui.s("audio_home_reading_summary"), "audio_reading") { openPage("reading") }
         ui.rule(features)
         ui.navigation(features, ui.s("audio_home_status"), ui.s("audio_home_status_summary"), "audio_status") { openPage("status") }
+        ui.rule(features)
+        ui.navigation(features, ui.s("audio_home_z0live"), ui.s("audio_home_z0live_summary"), "audio_z0live") { openPage("z0live") }
         render()
         if (savedInstanceState == null) intent.getStringExtra("page")?.let { openPage(it) }
     }
@@ -132,6 +134,7 @@ class AudioHomeActivity : Activity() {
             "media", "call" -> Intent(this, MediaTranslationActivity::class.java).putExtra("page", page)
             "reading" -> Intent(this, AudioSettingsActivity::class.java)
             "status" -> Intent(this, AudioStatusActivity::class.java)
+            "z0live" -> Intent(this, Z0liveSettingsActivity::class.java)
             else -> return
         }
         startActivity(destination)

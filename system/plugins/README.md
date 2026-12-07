@@ -11,8 +11,9 @@ For full architecture, manifest schema, security boundaries, REA provisioning, a
 | `src/` | Shared plugin manager, registry, evidence ledger, and manifest loader |
 | `host/` | JVM development host server (`org.taku.plugins.host.Server`) |
 | `android/` | Android `DexClassLoader` host, root transport, and Xposed hook bridge |
-| `android-ui/` | Native Android management UI (`TakuGodMode` / `org.taku.plugins.ui.PluginActivity`) |
+| `android-ui/` | Native Android management UI (`TakuGodMode` / `org.taku.plugins.ui.PluginActivity`) and the non-exported biometric `ConfirmActivity` used by privileged plugin tools |
 | `rea-provider/` | Bundled REA tool-provider manifest and configuration |
+| `z0live-godmode/` | z0live voice root controls: `taku.root` (default deny), biometric-confirmed toggles, wake-word/ring routing ([README](z0live-godmode/README.md)) |
 | `tools/` | Runtime pack builder (`tools/build-runtime-pack.py`) |
 | `tests/` | Host and manager test suites |
 | `taku-godmode.rc`, `rea-pack.conf` | Android init service definition and REA runtime pack configuration |

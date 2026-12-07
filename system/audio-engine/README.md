@@ -41,6 +41,22 @@ Dictation `Level` events report microphone PCM RMS loudness normalized from -60 
 
 The key and selected model stay in the existing root credential store. Public settings cannot retrieve the runtime key; its private engine channel and session access remain separate. The launcher and settings passed offline GUI/Agent checks on an isolated copy of the existing Android 17/API 37 AVD, including invalid-request preservation, corrupt-file recovery, and retained key/model/reading data across APK replacement. These checks do not certify cloud authorization, translation quality, physical calls, or a new ROM build.
 
+## z0live voice broker and IME voice
+
+Profile `z0live` routes the six session methods (`audio.capabilities`, `audio.session.open`/`append`/`finish`/`close`/`status`) to a z0live broker (`:8791`) when it is on, configured and reachable. `Z0liveBridge` probes `/v1/health` across up to four endpoints in order (for example LAN first, then Tailscale) with a 10 s route cache. Turns go to `/v1/lanes/turn`, broker pushes come back from `/v1/inbox` through `audio.session.status`, and close posts `session_end` to `/v1/events`. If the broker is off, unconfigured, rejects the token or is unreachable, `audio.session.open` fails over to the on-device engine at once with `DISABLED`, `NOT_CONFIGURED`, `AUTH_REJECTED` or `UNREACHABLE`. It is off by default and ships no broker address. The bearer token is sealed with an Android Keystore key and never appears in reads.
+
+```sh
+content call --uri content://org.agentos.audio.open-access --method z0live --arg '{"action":"read"}'
+content call --uri content://org.agentos.audio.open-access --method z0live --arg '{"action":"probe"}'
+content call --uri content://org.agentos.audio.open-access --method z0live --arg '{"action":"setEnabled","enabled":true}'
+content call --uri content://org.agentos.audio.open-access --method z0live --arg '{"action":"setEndpoints","endpoints":["http://192.168.1.10:8791","http://studio.example.ts.net:8791"]}'
+am start -n org.agentos.audio/.Z0liveSettingsActivity
+```
+
+`read`, `probe` and `setEnabled` follow App Permission Center `taku.control`. `setEndpoints`, `saveToken` and `removeToken` are limited to the GUI, shell, root and system, because a changed broker address or token would send voice turns to another broker. The Taku Audio home page links the z0live page.
+
+`content://org.agentos.audio.ime-voice` (`status`, `start`, `poll`, `stop`, `cancel`) serves the Taku IME voice-first strip. It needs `org.agentos.audio.permission.IME_VOICE` (`signature|knownSigner`, pinned to the IME release signer), and the caller must be the current default IME. Capture uses local `DICTATION`. `DIRECT` inserts the transcript verbatim. `COMMAND` composes the reply through z0live (`Z0liveBridge.compose`) and falls back to the verbatim transcript. The IME itself has no microphone or network permission.
+
 ## Build and checks
 
 Use JDK 17+, Android SDK platform/build-tools 36, and a Kotlin JVM compiler (`TAKU_KOTLINC` selects it). Existing local compiler/dependency caches are reusable.

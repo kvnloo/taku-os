@@ -54,12 +54,16 @@
     "gradle/wrapper/gradle-wrapper.properties": "1f6ab812719ae331e489284a730d1fd591a03f2cee3aebc9026afb3fac2d635c",
     "settings.gradle.kts": "fea61d65e07021d4a35131e25d84f0262c77ce11cdb0838131e14b0482a79fe2",
     "app/src/main/java/org/fcitx/fcitx5/android/input/FcitxInputMethodService.kt": "f6ede94b162eaba6dedb5e452e56e5f87cf64c4e630fb6019ab075bb1f051c86",
-    "app/src/main/AndroidManifest.xml": "d58a7c0c1f68fad0565a64151328bc2c46c14a55caeb53342fc4cfd8665117b0",
+    "app/src/main/AndroidManifest.xml": "cf781eb6a4c32d26cb5c9b042b915e0e15373046730138f7da1166d9ef47c79e",
     "app/src/main/java/org/fcitx/fcitx5/android/input/ai/AiRepliesBar.kt": "941d89e5f4e60fb5e8f8e71829573435cd6d0f6511234271fd52430293a5cab1",
     "app/src/main/java/org/fcitx/fcitx5/android/input/ai/AiRepliesSettingsActivity.kt": "46385d238af5a7b17bd68bb44057b61538a17986127d9a5c2eb91e6f273f298a",
-    "app/src/main/java/org/fcitx/fcitx5/android/ui/main/MainFragment.kt": "285ae448464ef9f80d378accfff6474519d4671ca3624ed52a7917d102681b92",
-    "app/src/main/java/org/fcitx/fcitx5/android/input/InputView.kt": "a2267af1414cdc55f26927398173c4a9cf832d3ce01d2a49217e82299306f080",
-    "app/src/main/java/org/fcitx/fcitx5/android/input/bar/KawaiiBarComponent.kt": "d8662a8b7f20841a5cae576cf51536b2fe9a438caf8dbdd16bbc3424edfe444b"
+    "app/src/main/java/org/fcitx/fcitx5/android/ui/main/MainFragment.kt": "d90e1c738ac858e30db5ec621f8eeec8831d8b465ed2c23c93918ace4d852bb3",
+    "app/src/main/java/org/fcitx/fcitx5/android/input/InputView.kt": "b66613e0726f8cedea75ff5bbb8e44806a106bd7d3389144836c6beb727a1136",
+    "app/src/main/java/org/fcitx/fcitx5/android/input/bar/KawaiiBarComponent.kt": "d8662a8b7f20841a5cae576cf51536b2fe9a438caf8dbdd16bbc3424edfe444b",
+    "app/src/main/java/org/fcitx/fcitx5/android/input/voice/VoiceFirst.kt": "29b0c07af28274f0faccbcd8e8cc0cf614bad976072d94f285c1e5a1f2198349",
+    "app/src/main/java/org/fcitx/fcitx5/android/input/voice/VoiceFirstSettings.kt": "a1e3fef87296f32072e027d33ad5eef5b65c0b438290361be6a68c146f09f9f6",
+    "app/src/main/java/org/fcitx/fcitx5/android/input/voice/VoiceStrip.kt": "450ddaf4d91be50fdf1c363efbf79cf7152e4383184ce2e7c3e7e39c1caf62c2",
+    "app/src/test/java/org/fcitx/fcitx5/android/input/voice/VoiceFirstTest.kt": "861a676bebccad0c3b1573bb494b6b9037108153c5d9194c446ae3b7502bba32"
   },
   "topLevelSubmodules": [
     "lib/fcitx5/src/main/cpp/fcitx5",

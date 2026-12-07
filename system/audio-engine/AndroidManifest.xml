@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.agentos.audio" android:versionCode="2" android:versionName="0.2.0">
  <uses-sdk android:minSdkVersion="36" android:targetSdkVersion="36"/>
  <permission android:name="org.agentos.audio.USE_AUDIO" android:protectionLevel="signature"/>
+ <!-- Taku IME voice-first strip; the IME keeps its own signer (see system/inputmethod/Android.bp). -->
+ <permission android:name="org.agentos.audio.permission.IME_VOICE" android:protectionLevel="signature|knownSigner" android:knownCerts="@array/ime_voice_signers"/>
  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
  <uses-permission android:name="android.permission.CALL_AUDIO_INTERCEPTION"/>
  <uses-permission android:name="android.permission.BYPASS_CONCURRENT_RECORD_AUDIO_RESTRICTION"/>
@@ -26,9 +28,11 @@
   <!-- Deliberate device-local open access per AGENTS.md: includes credential replacement
        and backend/policy writes. No caller allowlist. See docs/agent-open-access.md. -->
   <provider android:name=".AudioOpenAccessProvider" android:authorities="org.agentos.audio.open-access" android:exported="true"/>
+  <provider android:name=".ImeVoiceProvider" android:authorities="org.agentos.audio.ime-voice" android:permission="org.agentos.audio.permission.IME_VOICE" android:exported="true"/>
   <activity android:name=".AudioStatusActivity" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:exported="true" android:permission="org.agentos.audio.USE_AUDIO"/>
   <activity android:name=".AudioSettingsActivity" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:exported="true"/>
   <activity android:name=".DictationSettingsActivity" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:exported="true"/>
+  <activity android:name=".Z0liveSettingsActivity" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:exported="true"/>
   <activity android:name=".AudioHostActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:exported="true"/>
   <activity android:name=".MediaTranslationActivity" android:launchMode="singleTask" android:exported="true" android:permission="org.agentos.audio.USE_AUDIO"/>
   <receiver android:name=".AudioBridgeReceiver" android:exported="true" android:permission="android.permission.DUMP"/>
