@@ -29,6 +29,7 @@ class AudioEngineService : Service() {
     private class PendingRead(val operation: EngineConfig.Control,var failure: AudioFailure?=null)
     private val pendingReads=mutableMapOf<IBinder,MutableSet<PendingRead>>()
     private var speechSession: String?=null
+    private val z0liveIo=java.util.concurrent.Executors.newSingleThreadExecutor()
     private var config: JSONObject? = null
     private val hostClosed = object : android.content.BroadcastReceiver() { override fun onReceive(context: android.content.Context, intent: Intent) { if(intent.action=="org.agentos.audio.STOP_PLAYBACK")runtime.revoke("canceled")else closeHostSessions() } }
     private lateinit var cli: AudioSocket
@@ -114,6 +115,7 @@ class AudioEngineService : Service() {
             val params = JSONObject(raw)
             val method = message.data.getString("method","")
             val snapshot=refreshed ?: config
+            if(z0live(message,reply,requestId,uid,owner,method,params,snapshot))return
             AudioParameters.validate(method,params,snapshot?.optJSONObject("fal")?.optString("model"))
             if(method=="audio.session.open") {
                 val previous=runtime.findRequest(owner,params.optString("requestKey"))
@@ -182,7 +184,9 @@ class AudioEngineService : Service() {
                         if(event.type=="Closed" && speechSession==event.sessionId){speechSession=null;stopForeground(STOP_FOREGROUND_REMOVE)}
                     } },params.optString("requestKey"),resolved?.metadata)}catch(e: Exception){if(speechSession==null)stopForeground(STOP_FOREGROUND_REMOVE);throw e}
                     if((purpose=="SPEAK" || media || purpose=="LIVE_TALK") && runtime.status(owner,id).phase!=AudioPhase.Closed)speechSession=id
-                    sessionInfo(owner,id).put("generation",id).put("phase",runtime.status(owner,id).phase.name)
+                    sessionInfo(owner,id).put("generation",id).put("phase",runtime.status(owner,id).phase.name).apply {
+                        message.data.getString(Z0LIVE_FALLBACK)?.let { put("z0live",JSONObject().put("route","LOCAL").put("reason",it)) }
+                    }
                 }
                 "audio.session.append" -> {
                     runtime.append(owner,params.getString("sessionId"),params.getLong("index"),params.getString("text"));JSONObject()
@@ -203,6 +207,35 @@ class AudioEngineService : Service() {
         } catch (e: Exception) {
             respondFailure(reply,requestId,e)
         }
+    }
+    /**
+     * z0live bridge hook: profile `z0live` (or a `z0live:` session) goes to the broker on :8791 off the
+     * main thread. If open cannot reach the broker, the same request re-enters the local path without
+     * `profileId`, and the response carries `z0live.route=LOCAL` with the reason.
+     */
+    private fun z0live(message: Message,reply: Messenger,requestId: String,uid: Int,owner: String,method: String,params: JSONObject,snapshot: JSONObject?): Boolean {
+        if(message.data.containsKey(Z0LIVE_FALLBACK))return false
+        val map=params.keys().asSequence().associateWith{ key -> params.get(key).let{ if(it==JSONObject.NULL)null else if(it is Int)it.toLong() else it } }
+        val bridge=Z0liveStore.bridge(this)
+        if(!bridge.handles(method,map))return false
+        if(method=="audio.session.open" && (!allowedConfig(uid,snapshot) || !allowedConfig(uid)))throw AudioFailure("POLICY_DISABLED","Audio features are paused or the configuration service is unavailable")
+        val retained=Message.obtain(message)
+        z0liveIo.execute {
+            val outcome=runCatching{bridge.dispatch(owner,method,map)}
+            main.post {
+                try {
+                    if(clients[reply.binder]?.first!=owner)return@post
+                    outcome.fold({ respond(reply,requestId,JSONObject(it)) },{ error ->
+                        if(error is Z0liveFallback && method=="audio.session.open") {
+                            retained.data.putString(Z0LIVE_FALLBACK,error.reason)
+                            retained.data.putString("params",JSONObject(params.toString()).apply{remove("profileId")}.toString())
+                            receiveWithSnapshot(retained,null)
+                        } else respondFailure(reply,requestId,error)
+                    })
+                } finally { retained.recycle() }
+            }
+        }
+        return true
     }
     private fun refresh(message: Message,owner: String) {
         val reply=message.replyTo
@@ -366,7 +399,8 @@ class AudioEngineService : Service() {
     } catch (_: RemoteException) { main.post { disconnect(reply.binder) } } }
     private fun disconnect(binder: IBinder) {
         pendingReads.remove(binder)?.forEach{it.operation.close()}
-        clients.remove(binder)?.let { (owner,death) -> runtime.disconnect(owner); binder.unlinkToDeath(death,0) }
+        clients.remove(binder)?.let { (owner,death) -> runtime.disconnect(owner); z0liveIo.execute { Z0liveStore.bridge(this).revokeOwner(owner) }; binder.unlinkToDeath(death,0) }
     }
-    override fun onDestroy() { unregisterReceiver(hostClosed);AudioCliHost.unregister(cli);cli.close();configuration.close(); runtime.revoke("SERVICE_STOPPED"); clients.keys.toList().forEach(::disconnect); super.onDestroy() }
+    override fun onDestroy() { unregisterReceiver(hostClosed);AudioCliHost.unregister(cli);cli.close();configuration.close(); runtime.revoke("SERVICE_STOPPED"); clients.keys.toList().forEach(::disconnect); z0liveIo.shutdown(); super.onDestroy() }
+    private companion object { const val Z0LIVE_FALLBACK="z0liveFallback" }
 }

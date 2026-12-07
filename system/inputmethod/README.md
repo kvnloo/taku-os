@@ -18,6 +18,25 @@ Magpie reuses on-phone subscription sign-in through `CODEX_HOME=/data/local/agen
 
 Version 0.2.2 classifies Magpie credential-refresh failure as `auth_required`, displaying a fixed sign-in-expired/reconnect message in the existing row. Tapping opens Taku's account connection page. Failure remains until typing or keyboard collapse; waiting/errors are never candidate replies. Only fixed error categories/copy reach the keyboard, never raw upstream bodies. The update was installed; 12 host checks covered error classification, while real generation/input passed the hardware acceptance below. The expired-login tap path was not tested by deliberately signing out an active account.
 
+## Voice-first mode (0.4.0, patch 0003)
+
+Voice-first is on by default. Any focused field that is not a password shows a one-row voice strip instead of the keyboard. `DIRECT` mode types what you say verbatim. `COMMAND` mode takes an intent, such as "reply saying I'm 5 min away", and inserts the composed text. A keys button opens the full keyboard for that field only. Password fields (`TYPE_TEXT_VARIATION_PASSWORD`, `VISIBLE_PASSWORD`, `WEB_PASSWORD`, `TYPE_NUMBER_VARIATION_PASSWORD`) never use voice: they get keys, or a number keypad, plus autofill, so a password manager's fingerprint unlock fills them. `TYPE_NULL` editors (terminals) keep keys. Without Taku Audio's IME voice provider (ordinary Android), `available` is false and the keyboard stays.
+
+Audio stays in Taku Audio (`content://org.agentos.audio.ime-voice`, see [Taku Audio](../audio-engine/README.md#z0live-voice-broker-and-ime-voice)). The IME still requests no microphone or network permission.
+
+```sh
+adb shell content call --uri content://org.agentos.inputmethod.voice-first --method read
+adb shell content call --uri content://org.agentos.inputmethod.voice-first --method set --arg '{"mode":"COMMAND"}'
+adb shell content call --uri content://org.agentos.inputmethod.voice-first --method set --arg '{"enabled":false}'
+adb shell am start -n org.agentos.inputmethod/org.fcitx.fcitx5.android.input.voice.VoiceFirstSettingsActivity
+```
+
+Device E2E (not in CI): `ANDROID_SERIAL=<serial> python3 system/inputmethod/tests/e2e/voice-first-e2e.py <out-dir>` installs the IME and Taku Audio, opens both settings pages on a scrcpy virtual display, checks that GUI changes reach the CLI and back, checks that display 0 stays untouched, uninstalls both apps and writes a JSON receipt.
+
+Anyone may `read`. Only shell, root, system and the IME may `set`. The settings page is also linked from the IME settings. `VoiceFirstTest` covers the password detector, the field surface choice and the strip state machine.
+
+On 2026-12-07 the arm64 build (code 10072) was installed on a stock Galaxy S22+ (Android 16, no Taku Audio). `read` returned `{"enabled":true,"mode":"DIRECT","available":false}`, so the keyboard stayed as designed. `set` with `COMMAND`, then `DIRECT`, applied. An unknown mode and any extras were rejected with `INVALID_ARGUMENT`. The default IME was not changed, and the APK was uninstalled afterwards.
+
 ## Candidate previews and request reuse (0.4.0)
 
 Ordinary taps fill an AI candidate directly, without confirmation. Long-press opens a separate non-focus-taking overlay with full text; “Insert this reply” is an optional entry there. “New set” remains on the candidate row's right; failures show Retry, expired sign-in shows Connect. New set captures again, bypasses completed cache, asks for different expressions/angles, and removes exact duplicates from the previous set. Controls remain in the original 40dp row. Preview does not resize the keyboard; typing or changing editors closes preview/candidates.

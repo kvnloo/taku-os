@@ -1,0 +1,702 @@
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index ff3532a..1ac0f02 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -13,6 +13,7 @@
+ 
+     <uses-permission android:name="android.permission.VIBRATE" />
+     <uses-permission android:name="org.agentos.assistant.permission.IME_REPLIES" />
++    <uses-permission android:name="org.agentos.audio.permission.IME_VOICE" />
+     <uses-permission android:name="org.agentos.assistant.permission.USE_AI" />
+     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+ 
+@@ -21,6 +22,7 @@
+ 
+     <queries>
+         <provider android:authorities="org.agentos.assistant.ime-replies" />
++        <provider android:authorities="org.agentos.audio.ime-voice" />
+         <package android:name="org.agentos.agent" />
+         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
+         <intent>
+@@ -53,6 +55,8 @@
+         android:theme="@style/Theme.FcitxAppTheme"
+         tools:targetApi="33">
+         <activity android:name=".input.ai.AiRepliesSettingsActivity" android:exported="true" />
++        <activity android:name=".input.voice.VoiceFirstSettingsActivity" android:exported="true" />
++        <provider android:name=".input.voice.VoiceFirstProvider" android:authorities="${applicationId}.voice-first" android:exported="true" />
+         <activity
+             android:name=".ui.setup.SetupActivity"
+             android:exported="false"
+diff --git a/app/src/main/java/org/fcitx/fcitx5/android/input/InputView.kt b/app/src/main/java/org/fcitx/fcitx5/android/input/InputView.kt
+index 7debe98..456ca98 100644
+--- a/app/src/main/java/org/fcitx/fcitx5/android/input/InputView.kt
++++ b/app/src/main/java/org/fcitx/fcitx5/android/input/InputView.kt
+@@ -68,6 +68,10 @@ import splitties.views.dsl.core.wrapContent
+ import splitties.views.imageDrawable
+ import timber.log.Timber
+ import org.fcitx.fcitx5.android.input.ai.AiRepliesBar
++import org.fcitx.fcitx5.android.input.voice.FieldSurface
++import org.fcitx.fcitx5.android.input.voice.VoiceFirstPolicy
++import org.fcitx.fcitx5.android.input.voice.VoiceFirstPrefs
++import org.fcitx.fcitx5.android.input.voice.VoiceStrip
+ 
+ @SuppressLint("ViewConstructor")
+ class InputView(
+@@ -108,6 +112,12 @@ class InputView(
+     private val windowManager = InputWindowManager()
+     private val kawaiiBar = KawaiiBarComponent()
+     private val aiRepliesBar = AiRepliesBar(service, theme) { kawaiiBar.showAiReplies(it) }
++    private val voiceStrip = VoiceStrip(service, theme) { expandKeyboard() }
++    private var voiceExpanded = false
++    private var lastInfo: EditorInfo? = null
++    /** What this field shows: the voice strip, or keys (passwords, voice off, or asked for). */
++    var surface = FieldSurface.KEYBOARD
++        private set
+     private val horizontalCandidate = HorizontalCandidateComponent()
+     private val keyboardWindow = KeyboardWindow()
+     private val symbolPicker = symbolPicker()
+@@ -241,6 +251,10 @@ class InputView(
+                 topOfParent()
+                 centerHorizontally()
+             })
++            add(voiceStrip, lParams(matchParent, dp(KawaiiBarComponent.HEIGHT)) {
++                topOfParent()
++                centerHorizontally()
++            })
+             add(leftPaddingSpace, lParams {
+                 below(kawaiiBar.view)
+                 startOfParent()
+@@ -334,6 +348,9 @@ class InputView(
+      */
+     fun startInput(info: EditorInfo, capFlags: CapabilityFlags, restarting: Boolean = false) {
+         aiRepliesBar.start(info, capFlags, restarting)
++        if (!restarting) voiceExpanded = false
++        lastInfo = info
++        applySurface(info)
+         broadcaster.onStartInput(info, capFlags)
+         returnKeyDrawable.updateDrawableOnEditorInfo(info)
+         if (focusChangeResetKeyboard || !restarting) {
+@@ -383,7 +400,25 @@ class InputView(
+     }
+ 
+     fun dismissAiReplies() = aiRepliesBar.dismiss()
+-    fun finishAiReplies() = aiRepliesBar.finishInput()
++    fun finishAiReplies() {
++        aiRepliesBar.finishInput()
++        voiceStrip.finish()
++    }
++
++    /** Zero-keyboard rule: the strip replaces the keyboard window; passwords always get keys. */
++    private fun applySurface(info: EditorInfo) {
++        surface = VoiceFirstPolicy.surface(info.inputType, VoiceFirstPrefs.enabled(context), VoiceStrip.available(context), voiceExpanded)
++        val voice = surface == FieldSurface.VOICE_STRIP
++        if (voice) voiceStrip.bind(info) else voiceStrip.finish()
++        voiceStrip.visibility = if (voice) VISIBLE else GONE
++        kawaiiBar.view.visibility = if (voice) INVISIBLE else VISIBLE
++        windowManager.view.visibility = if (voice) GONE else VISIBLE
++    }
++
++    private fun expandKeyboard() {
++        voiceExpanded = true
++        lastInfo?.let { applySurface(it) }
++    }
+ 
+     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+         if (event.actionMasked == MotionEvent.ACTION_DOWN && aiRepliesBar.isShown) {
+diff --git a/app/src/main/java/org/fcitx/fcitx5/android/input/voice/VoiceFirst.kt b/app/src/main/java/org/fcitx/fcitx5/android/input/voice/VoiceFirst.kt
+new file mode 100644
+index 0000000..d87815f
+--- /dev/null
++++ b/app/src/main/java/org/fcitx/fcitx5/android/input/voice/VoiceFirst.kt
+@@ -0,0 +1,162 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++package org.fcitx.fcitx5.android.input.voice
++
++/**
++ * Zero-keyboard policy for Taku. A focused text field gets the one-row voice strip instead of
++ * QWERTY; only password fields get keys (the number pad for numeric PINs, otherwise the
++ * keyboard with the system autofill row, where password managers and passkeys ask for the
++ * fingerprint). Password fields never open the microphone.
++ *
++ * Pure Kotlin with copied android.text.InputType constants, so host unit tests cover it.
++ */
++enum class FieldSurface { VOICE_STRIP, KEYBOARD, PASSWORD_KEYPAD, PASSWORD_KEYBOARD }
++
++enum class VoiceMode { DIRECT, COMMAND }
++
++/** Strict decoding of the open-access `set` argument (kotlinx JSON, so host tests run it). */
++object VoiceFirstCommand {
++    data class Set(val enabled: Boolean?, val mode: VoiceMode?)
++
++    fun decodeSet(arg: String?): Set {
++        val json = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(arg ?: "") as kotlinx.serialization.json.JsonObject }
++            .getOrElse { throw IllegalArgumentException("arg must be a JSON object") }
++        require(json.isNotEmpty() && json.keys.all { it == "enabled" || it == "mode" }) { "Only enabled and mode are accepted" }
++        fun primitive(key: String) = json[key]?.let { it as? kotlinx.serialization.json.JsonPrimitive ?: throw IllegalArgumentException("$key must be a value") }
++        val enabled = primitive("enabled")?.let { if (it.isString || it.content !in setOf("true", "false")) throw IllegalArgumentException("enabled must be true or false") else it.content == "true" }
++        val mode = primitive("mode")?.let { p -> if (!p.isString) null else VoiceMode.values().firstOrNull { it.name == p.content } ?: null }
++            ?: if (json.containsKey("mode")) throw IllegalArgumentException("mode is DIRECT or COMMAND") else null
++        return Set(enabled, mode)
++    }
++}
++
++object VoiceFirstPolicy {
++    const val TYPE_MASK_CLASS = 0x0000000f
++    const val TYPE_MASK_VARIATION = 0x00000ff0
++    const val TYPE_NULL = 0
++    const val TYPE_CLASS_TEXT = 1
++    const val TYPE_CLASS_NUMBER = 2
++    const val TYPE_CLASS_PHONE = 3
++    const val TYPE_CLASS_DATETIME = 4
++    const val TYPE_TEXT_VARIATION_URI = 0x10
++    const val TYPE_TEXT_VARIATION_EMAIL_ADDRESS = 0x20
++    const val TYPE_TEXT_VARIATION_EMAIL_SUBJECT = 0x30
++    const val TYPE_TEXT_VARIATION_SHORT_MESSAGE = 0x40
++    const val TYPE_TEXT_VARIATION_LONG_MESSAGE = 0x50
++    const val TYPE_TEXT_VARIATION_PERSON_NAME = 0x60
++    const val TYPE_TEXT_VARIATION_PASSWORD = 0x80
++    const val TYPE_TEXT_VARIATION_VISIBLE_PASSWORD = 0x90
++    const val TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS = 0xd0
++    const val TYPE_TEXT_VARIATION_WEB_PASSWORD = 0xe0
++    const val TYPE_NUMBER_VARIATION_PASSWORD = 0x10
++
++    fun isPassword(inputType: Int): Boolean {
++        val variation = inputType and TYPE_MASK_VARIATION
++        return when (inputType and TYPE_MASK_CLASS) {
++            TYPE_CLASS_TEXT -> variation == TYPE_TEXT_VARIATION_PASSWORD ||
++                variation == TYPE_TEXT_VARIATION_VISIBLE_PASSWORD || variation == TYPE_TEXT_VARIATION_WEB_PASSWORD
++            TYPE_CLASS_NUMBER -> variation == TYPE_NUMBER_VARIATION_PASSWORD
++            else -> false
++        }
++    }
++
++    /**
++     * [enabled]: the person's voice-first setting. [available]: Taku Audio's IME voice provider
++     * is installed and grants this IME (false on ordinary Android, so the keyboard stays).
++     * [expanded]: the person asked for keys in this field.
++     */
++    fun surface(inputType: Int, enabled: Boolean, available: Boolean, expanded: Boolean): FieldSurface {
++        if (isPassword(inputType)) {
++            return if (inputType and TYPE_MASK_CLASS == TYPE_CLASS_NUMBER) FieldSurface.PASSWORD_KEYPAD else FieldSurface.PASSWORD_KEYBOARD
++        }
++        // TYPE_NULL is a raw key editor (terminals): keys are the input there.
++        if (inputType == TYPE_NULL || !enabled || !available || expanded) return FieldSurface.KEYBOARD
++        return FieldSurface.VOICE_STRIP
++    }
++
++    /** Coarse field kind sent with Voice-Command compose; never the package or field text. */
++    fun fieldHint(inputType: Int): String {
++        val variation = inputType and TYPE_MASK_VARIATION
++        return when (inputType and TYPE_MASK_CLASS) {
++            TYPE_CLASS_NUMBER, TYPE_CLASS_DATETIME -> "number"
++            TYPE_CLASS_PHONE -> "phone"
++            TYPE_CLASS_TEXT -> when (variation) {
++                TYPE_TEXT_VARIATION_EMAIL_ADDRESS, TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS -> "email"
++                TYPE_TEXT_VARIATION_URI -> "uri"
++                TYPE_TEXT_VARIATION_EMAIL_SUBJECT -> "subject"
++                TYPE_TEXT_VARIATION_SHORT_MESSAGE, TYPE_TEXT_VARIATION_LONG_MESSAGE -> "message"
++                TYPE_TEXT_VARIATION_PERSON_NAME -> "name"
++                else -> "text"
++            }
++            else -> "text"
++        }
++    }
++}
++
++/**
++ * The voice strip's state machine. The view feeds it taps and provider polls and performs the
++ * returned [Action]; nothing here touches Android, so every transition is unit tested.
++ */
++class VoiceStripMachine {
++    enum class Phase { IDLE, STARTING, LISTENING, FINALIZING, COMPOSING, FAILED }
++
++    sealed class Action {
++        object None : Action()
++        data class Start(val mode: VoiceMode) : Action()
++        data class Stop(val voiceId: String) : Action()
++        data class Cancel(val voiceId: String) : Action()
++        data class Insert(val text: String) : Action()
++    }
++
++    var phase = Phase.IDLE; private set
++    var mode = VoiceMode.DIRECT; private set
++    var voiceId: String? = null; private set
++    var preview = ""; private set
++    var error: String? = null; private set
++    val active get() = phase == Phase.STARTING || phase == Phase.LISTENING || phase == Phase.FINALIZING || phase == Phase.COMPOSING
++
++    /** Mic tap: start when idle, stop (finish and transcribe) while listening. */
++    fun press(): Action = when (phase) {
++        Phase.IDLE, Phase.FAILED -> { phase = Phase.STARTING; preview = ""; error = null; voiceId = null; Action.Start(mode) }
++        Phase.STARTING, Phase.LISTENING -> voiceId?.let { phase = Phase.FINALIZING; Action.Stop(it) } ?: Action.None
++        Phase.FINALIZING, Phase.COMPOSING -> Action.None
++    }
++
++    /** Mode chip: Direct (insert what I say) / Command (do what I say). Only between captures. */
++    fun toggleMode(): Boolean {
++        if (active) return false
++        mode = if (mode == VoiceMode.DIRECT) VoiceMode.COMMAND else VoiceMode.DIRECT
++        return true
++    }
++
++    fun setMode(value: VoiceMode) { if (!active) mode = value }
++
++    fun started(id: String?, code: String? = null) {
++        if (phase != Phase.STARTING) return
++        if (id == null) { phase = Phase.FAILED; error = code ?: "ENGINE_UNAVAILABLE"; return }
++        voiceId = id; phase = Phase.LISTENING
++    }
++
++    /** One provider poll result for [id]; returns Insert exactly once for a finished capture. */
++    fun polled(id: String, remotePhase: String, preview: String, text: String, error: String?): Action {
++        if (id != voiceId || !active) return Action.None
++        this.preview = preview
++        return when (remotePhase) {
++            "STARTING", "LISTENING" -> { if (phase != Phase.FINALIZING) phase = Phase.LISTENING; Action.None }
++            "FINALIZING" -> { phase = Phase.FINALIZING; Action.None }
++            "COMPOSING" -> { phase = Phase.COMPOSING; Action.None }
++            "DONE" -> { reset(); if (text.isBlank()) Action.None else Action.Insert(text) }
++            "CANCELLED" -> { reset(); Action.None }
++            else -> { reset(); phase = Phase.FAILED; this.error = error ?: "ENGINE_UNAVAILABLE"; Action.None }
++        }
++    }
++
++    /** Field change, keyboard expand or IME hide: cancel any capture; never insert into a new field. */
++    fun leave(): Action {
++        val id = voiceId
++        val wasActive = active
++        reset()
++        return if (wasActive && id != null) Action.Cancel(id) else Action.None
++    }
++
++    private fun reset() { phase = Phase.IDLE; voiceId = null; preview = ""; error = null }
++}
+diff --git a/app/src/main/java/org/fcitx/fcitx5/android/input/voice/VoiceFirstSettings.kt b/app/src/main/java/org/fcitx/fcitx5/android/input/voice/VoiceFirstSettings.kt
+new file mode 100644
+index 0000000..0d38930
+--- /dev/null
++++ b/app/src/main/java/org/fcitx/fcitx5/android/input/voice/VoiceFirstSettings.kt
+@@ -0,0 +1,111 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++package org.fcitx.fcitx5.android.input.voice
++
++import android.app.Activity
++import android.content.ContentProvider
++import android.content.ContentValues
++import android.content.Context
++import android.content.Intent
++import android.net.Uri
++import android.os.Binder
++import android.os.Bundle
++import android.os.Process
++import android.widget.LinearLayout
++import android.widget.RadioButton
++import android.widget.RadioGroup
++import android.widget.Switch
++import android.widget.TextView
++import org.json.JSONObject
++
++/** Voice-first settings, shared by the strip, the settings page and the open-access provider. */
++object VoiceFirstPrefs {
++    private const val FILE = "taku-voice-first"
++    private fun prefs(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
++    /** On by default: Taku's zero-keyboard rule. Ordinary Android without Taku Audio keeps keys. */
++    fun enabled(context: Context) = prefs(context).getBoolean("enabled", true)
++    fun setEnabled(context: Context, value: Boolean) = prefs(context).edit().putBoolean("enabled", value).apply()
++    fun mode(context: Context) = runCatching { VoiceMode.valueOf(prefs(context).getString("mode", null) ?: "DIRECT") }.getOrDefault(VoiceMode.DIRECT)
++    fun setMode(context: Context, value: VoiceMode) = prefs(context).edit().putString("mode", value.name).apply()
++
++    fun snapshot(context: Context) = JSONObject()
++        .put("enabled", enabled(context)).put("mode", mode(context).name)
++        .put("available", VoiceStrip.available(context))
++        .put("passwordFields", "keys + autofill (fingerprint via password manager); never voice")
++}
++
++/**
++ * `adb shell content call --uri content://org.agentos.inputmethod.voice-first --method read`
++ * `... --method set --arg '{"enabled":false}'` or `'{"mode":"COMMAND"}'`.
++ * Anyone may read; only the shell, root, the system and this IME may change settings.
++ */
++class VoiceFirstProvider : ContentProvider() {
++    override fun onCreate() = true
++
++    override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
++        val ctx = context!!
++        val uid = Binder.getCallingUid()
++        val result = runCatching {
++            if (extras != null && !extras.isEmpty) throw IllegalArgumentException("Extras are not accepted")
++            when (method) {
++                "read" -> VoiceFirstPrefs.snapshot(ctx)
++                "set" -> {
++                    if (uid != 0 && uid != Process.SHELL_UID && uid != Process.SYSTEM_UID && uid != Process.myUid())
++                        throw SecurityException("Voice-first settings change only from adb, the system or the Taku keyboard")
++                    val command = VoiceFirstCommand.decodeSet(arg)
++                    command.enabled?.let { VoiceFirstPrefs.setEnabled(ctx, it) }
++                    command.mode?.let { VoiceFirstPrefs.setMode(ctx, it) }
++                    VoiceFirstPrefs.snapshot(ctx)
++                }
++                else -> throw UnsupportedOperationException("Methods: read, set")
++            }
++        }
++        return Bundle().apply {
++            putString("result", result.fold(
++                { JSONObject().put("ok", true).put("result", it) },
++                { JSONObject().put("ok", false).put("code", when (it) { is SecurityException -> "PERMISSION_DENIED"; is UnsupportedOperationException -> "UNSUPPORTED_OPERATION"; else -> "INVALID_ARGUMENT" }).put("message", it.message) }
++            ).toString())
++        }
++    }
++
++    override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?) = null
++    override fun getType(uri: Uri): String? = null
++    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
++    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
++    override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
++}
++
++/** GUI twin of the provider. */
++class VoiceFirstSettingsActivity : Activity() {
++    override fun onCreate(savedInstanceState: Bundle?) {
++        super.onCreate(savedInstanceState)
++        val zh = resources.configuration.locales[0].language == "zh"
++        fun t(z: String, e: String) = if (zh) z else e
++        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(40, 24, 40, 32) }
++        page.setOnApplyWindowInsetsListener { v, insets ->
++            val b = insets.getInsets(android.view.WindowInsets.Type.systemBars()); v.setPadding(40, b.top + 24, 40, b.bottom + 32); insets
++        }
++        fun label(value: String, size: Float = 16f) = TextView(this).apply { text = value; textSize = size; setPadding(0, 16, 0, 16) }
++        page.addView(label(t("语音优先", "Voice first"), 24f))
++        page.addView(label(t("点进输入框时，只显示一行语音条，不弹出整块键盘。“说”逐字输入；“指令”按你说的意思写好再填入（需要 z0live）。条右侧可随时打开键盘。",
++            "A focused text field shows one voice row instead of a keyboard. Say types what you say; Ask writes what you mean (needs z0live). The keyboard is one tap away on the right.")))
++        page.addView(label(t("密码框不会使用麦克风：显示键盘和自动填充，密码管理器可用指纹填入。",
++            "Password fields never use the microphone: they show keys and autofill, where your password manager can fill with a fingerprint.")))
++        page.addView(Switch(this).apply {
++            text = t("开启语音优先", "Use voice first"); isChecked = VoiceFirstPrefs.enabled(context)
++            setOnCheckedChangeListener { _, on -> VoiceFirstPrefs.setEnabled(context, on) }
++        })
++        val modes = RadioGroup(this)
++        val direct = RadioButton(this).apply { text = t("默认“说”：逐字输入", "Start in Say: dictate verbatim"); id = 1 }
++        val command = RadioButton(this).apply { text = t("默认“指令”：说出要做的事", "Start in Ask: speak an intent"); id = 2 }
++        modes.addView(direct); modes.addView(command)
++        modes.check(if (VoiceFirstPrefs.mode(this) == VoiceMode.DIRECT) 1 else 2)
++        modes.setOnCheckedChangeListener { _, checked -> VoiceFirstPrefs.setMode(this, if (checked == 1) VoiceMode.DIRECT else VoiceMode.COMMAND) }
++        page.addView(modes)
++        page.addView(label(if (VoiceStrip.available(this)) t("Taku 音频已就绪。", "Taku Audio is ready.")
++            else t("未找到 Taku 音频，键盘照常显示。", "Taku Audio is not available here, so the keyboard shows as usual."), 14f))
++        page.addView(label("adb shell content call --uri content://org.agentos.inputmethod.voice-first --method read", 12f))
++        setContentView(page)
++    }
++
++    companion object { fun intent(context: Context) = Intent(context, VoiceFirstSettingsActivity::class.java) }
++}
+diff --git a/app/src/main/java/org/fcitx/fcitx5/android/input/voice/VoiceStrip.kt b/app/src/main/java/org/fcitx/fcitx5/android/input/voice/VoiceStrip.kt
+new file mode 100644
+index 0000000..dc37d80
+--- /dev/null
++++ b/app/src/main/java/org/fcitx/fcitx5/android/input/voice/VoiceStrip.kt
+@@ -0,0 +1,166 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++package org.fcitx.fcitx5.android.input.voice
++
++import android.content.Context
++import android.content.pm.PackageManager
++import android.graphics.drawable.GradientDrawable
++import android.net.Uri
++import android.os.Handler
++import android.os.Looper
++import android.text.TextUtils
++import android.view.Gravity
++import android.view.View
++import android.view.inputmethod.EditorInfo
++import android.widget.LinearLayout
++import android.widget.TextView
++import org.fcitx.fcitx5.android.data.theme.Theme
++import org.fcitx.fcitx5.android.input.FcitxInputMethodService
++import org.json.JSONObject
++import java.util.concurrent.Executors
++
++/**
++ * The one-row voice strip that replaces QWERTY for non-password fields. Left: the mode chip
++ * (Say = insert verbatim, Ask = speak an intent such as "reply saying I'm 5 min away"). Middle:
++ * the mic and the live transcript. Right: a whisper-thin keyboard affordance. Audio is captured
++ * by Taku Audio (this IME holds no microphone or network permission).
++ */
++class VoiceStrip(
++    private val service: FcitxInputMethodService,
++    private val theme: Theme,
++    private val onKeyboard: () -> Unit,
++) : LinearLayout(service) {
++    private val machine = VoiceStripMachine()
++    private val main = Handler(Looper.getMainLooper())
++    private val io = Executors.newSingleThreadExecutor()
++    private var field = "text"
++    private var generation = 0
++    private val chip = TextView(context)
++    private val mic = TextView(context)
++    private val line = TextView(context)
++    private val keys = TextView(context)
++
++    private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
++    private fun zh() = resources.configuration.locales[0].language == "zh"
++    private fun t(zh: String, en: String) = if (zh()) zh else en
++
++    init {
++        orientation = HORIZONTAL
++        gravity = Gravity.CENTER_VERTICAL
++        id = View.generateViewId()
++        chip.apply {
++            textSize = 13f; gravity = Gravity.CENTER; setPadding(dp(10), 0, dp(10), 0)
++            setTextColor(theme.candidateTextColor)
++            background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setStroke(dp(1), theme.dividerColor) }
++            setOnClickListener { if (machine.toggleMode()) { VoiceFirstPrefs.setMode(context, machine.mode); render() } }
++        }
++        mic.apply { textSize = 18f; gravity = Gravity.CENTER; setOnClickListener { press() } }
++        line.apply {
++            textSize = 14f; gravity = Gravity.CENTER_VERTICAL; maxLines = 1; ellipsize = TextUtils.TruncateAt.START
++            setPadding(dp(8), 0, dp(8), 0); setTextColor(theme.candidateCommentColor)
++            setOnClickListener { press() }
++        }
++        keys.apply {
++            text = "⌨"; textSize = 16f; gravity = Gravity.CENTER; setTextColor(theme.candidateCommentColor)
++            contentDescription = t("显示键盘", "Show keyboard")
++            setOnClickListener { cancelCapture(); onKeyboard() }
++        }
++        addView(chip, LayoutParams(-2, dp(26)).apply { marginStart = dp(8) })
++        addView(mic, LayoutParams(dp(44), -1))
++        addView(line, LayoutParams(0, -1, 1f))
++        addView(keys, LayoutParams(dp(40), -1))
++        render()
++    }
++
++    /** Called on every field focus while the strip is the surface. */
++    fun bind(info: EditorInfo) {
++        cancelCapture()
++        field = VoiceFirstPolicy.fieldHint(info.inputType)
++        machine.setMode(VoiceFirstPrefs.mode(context))
++        render()
++    }
++
++    /** Field left or IME hidden: stop listening and never type into the next field. */
++    fun finish() = cancelCapture()
++
++    private fun cancelCapture() {
++        generation++
++        perform(machine.leave())
++        render()
++    }
++
++    private fun press() { perform(machine.press()); render() }
++
++    private fun perform(action: VoiceStripMachine.Action) {
++        when (action) {
++            is VoiceStripMachine.Action.Start -> {
++                val mine = generation
++                call("start", JSONObject().put("mode", action.mode.name).put("field", field)) { ok, result, code ->
++                    if (mine != generation) { result?.optString("voiceId")?.let { id -> call("cancel", JSONObject().put("voiceId", id)) { _, _, _ -> } }; return@call }
++                    machine.started(if (ok) result?.optString("voiceId") else null, code)
++                    render()
++                    if (machine.active) schedulePoll(mine)
++                }
++            }
++            is VoiceStripMachine.Action.Stop -> call("stop", JSONObject().put("voiceId", action.voiceId)) { _, _, _ -> }
++            is VoiceStripMachine.Action.Cancel -> call("cancel", JSONObject().put("voiceId", action.voiceId)) { _, _, _ -> }
++            is VoiceStripMachine.Action.Insert -> service.commitText(action.text)
++            VoiceStripMachine.Action.None -> {}
++        }
++    }
++
++    private fun schedulePoll(mine: Int) {
++        main.postDelayed({
++            val id = machine.voiceId
++            if (mine != generation || id == null || !machine.active) return@postDelayed
++            call("poll", JSONObject().put("voiceId", id)) { ok, result, code ->
++                if (mine != generation) return@call
++                val action = if (ok && result != null) machine.polled(id, result.optString("phase"), result.optString("preview"),
++                    result.optString("text"), result.optString("error").ifEmpty { null })
++                else machine.polled(id, "FAILED", "", "", code)
++                perform(action); render()
++                if (machine.active) schedulePoll(mine)
++            }
++        }, 150)
++    }
++
++    private fun call(method: String, arg: JSONObject, done: (Boolean, JSONObject?, String?) -> Unit) {
++        io.execute {
++            val reply = runCatching {
++                service.contentResolver.call(Uri.parse("content://$AUTHORITY"), method, arg.toString(), null)?.getString("result")
++            }.getOrNull()
++            val json = reply?.let { runCatching { JSONObject(it) }.getOrNull() }
++            main.post { done(json?.optBoolean("ok") == true, json?.optJSONObject("result"), json?.optString("code") ?: "ENGINE_UNAVAILABLE") }
++        }
++    }
++
++    private fun render() {
++        chip.text = if (machine.mode == VoiceMode.DIRECT) t("说", "Say") else t("指令", "Ask")
++        chip.contentDescription = if (machine.mode == VoiceMode.DIRECT) t("逐字输入", "Dictate verbatim") else t("说出要做的事", "Speak an intent")
++        val listening = machine.phase == VoiceStripMachine.Phase.LISTENING || machine.phase == VoiceStripMachine.Phase.STARTING
++        mic.text = if (listening) "■" else "🎙"
++        mic.setTextColor(if (listening) theme.accentKeyBackgroundColor else theme.candidateTextColor)
++        mic.contentDescription = if (listening) t("停止", "Stop") else t("开始说话", "Start speaking")
++        line.text = when (machine.phase) {
++            VoiceStripMachine.Phase.IDLE -> if (machine.mode == VoiceMode.DIRECT) t("点按说话", "Tap and speak") else t("例如：回复说我5分钟到", "e.g. reply saying I'm 5 min away")
++            VoiceStripMachine.Phase.STARTING -> t("正在准备…", "Starting…")
++            VoiceStripMachine.Phase.LISTENING -> machine.preview.ifEmpty { t("正在听…", "Listening…") }
++            VoiceStripMachine.Phase.FINALIZING -> machine.preview.ifEmpty { t("正在识别…", "Transcribing…") }
++            VoiceStripMachine.Phase.COMPOSING -> t("z0live 正在撰写…", "z0live is writing…")
++            VoiceStripMachine.Phase.FAILED -> when (machine.error) {
++                "PERMISSION_DENIED" -> t("语音不可用：请在 Taku 音频中允许键盘语音", "Voice off: allow keyboard voice in Taku Audio")
++                "NO_SPEECH" -> t("没有听到声音，再点一次", "Didn't hear anything. Tap to retry")
++                else -> t("语音暂不可用，点按重试或用键盘", "Voice unavailable. Tap to retry, or use keys")
++            }
++        }
++    }
++
++    companion object {
++        const val AUTHORITY = "org.agentos.audio.ime-voice"
++        const val PERMISSION = "org.agentos.audio.permission.IME_VOICE"
++
++        /** Taku Audio is installed and lets this IME use it; ordinary Android keeps the keyboard. */
++        fun available(context: Context): Boolean =
++            context.packageManager.resolveContentProvider(AUTHORITY, 0) != null &&
++                context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
++    }
++}
+diff --git a/app/src/main/java/org/fcitx/fcitx5/android/ui/main/MainFragment.kt b/app/src/main/java/org/fcitx/fcitx5/android/ui/main/MainFragment.kt
+index f6bc653..459d1cf 100644
+--- a/app/src/main/java/org/fcitx/fcitx5/android/ui/main/MainFragment.kt
++++ b/app/src/main/java/org/fcitx/fcitx5/android/ui/main/MainFragment.kt
+@@ -75,6 +75,14 @@ class MainFragment : PaddingPreferenceFragment() {
+                         true
+                     }
+                 })
++                addPreference(androidx.preference.Preference(context).apply {
++                    title = "语音优先 · Voice first"
++                    summary = "一行语音条代替键盘；密码框用键盘和指纹自动填充"
++                    setOnPreferenceClickListener {
++                        startActivity(org.fcitx.fcitx5.android.input.voice.VoiceFirstSettingsActivity.intent(requireContext()))
++                        true
++                    }
++                })
+             }
+             addCategory("Fcitx") {
+                 addDestinationPreference(
+diff --git a/app/src/test/java/org/fcitx/fcitx5/android/input/voice/VoiceFirstTest.kt b/app/src/test/java/org/fcitx/fcitx5/android/input/voice/VoiceFirstTest.kt
+new file mode 100644
+index 0000000..ec56994
+--- /dev/null
++++ b/app/src/test/java/org/fcitx/fcitx5/android/input/voice/VoiceFirstTest.kt
+@@ -0,0 +1,115 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++package org.fcitx.fcitx5.android.input.voice
++
++import org.fcitx.fcitx5.android.input.voice.VoiceFirstPolicy.TYPE_CLASS_NUMBER
++import org.fcitx.fcitx5.android.input.voice.VoiceFirstPolicy.TYPE_CLASS_PHONE
++import org.fcitx.fcitx5.android.input.voice.VoiceFirstPolicy.TYPE_CLASS_TEXT
++import org.fcitx.fcitx5.android.input.voice.VoiceStripMachine.Action
++import org.fcitx.fcitx5.android.input.voice.VoiceStripMachine.Phase
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertThrows
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++class VoiceFirstTest {
++    private val multiLine = 0x20000
++    private val noSuggestions = 0x80000
++
++    @Test
++    fun passwordFieldsAreDetectedEverywhere() {
++        assertTrue(VoiceFirstPolicy.isPassword(TYPE_CLASS_TEXT or 0x80))
++        assertTrue(VoiceFirstPolicy.isPassword(TYPE_CLASS_TEXT or 0x90))
++        assertTrue(VoiceFirstPolicy.isPassword(TYPE_CLASS_TEXT or 0xe0))
++        assertTrue(VoiceFirstPolicy.isPassword(TYPE_CLASS_NUMBER or 0x10))
++        assertTrue(VoiceFirstPolicy.isPassword(TYPE_CLASS_TEXT or 0x80 or noSuggestions))
++        assertFalse(VoiceFirstPolicy.isPassword(TYPE_CLASS_TEXT))
++        assertFalse(VoiceFirstPolicy.isPassword(TYPE_CLASS_TEXT or 0x20))
++        assertFalse(VoiceFirstPolicy.isPassword(TYPE_CLASS_TEXT or 0xd0))
++        assertFalse(VoiceFirstPolicy.isPassword(TYPE_CLASS_NUMBER))
++        // 0x10 is URI for text, password only for numbers.
++        assertFalse(VoiceFirstPolicy.isPassword(TYPE_CLASS_TEXT or 0x10))
++        assertFalse(VoiceFirstPolicy.isPassword(TYPE_CLASS_PHONE or 0x10))
++    }
++
++    @Test
++    fun surfaceFollowsTheZeroKeyboardRule() {
++        fun s(type: Int, enabled: Boolean = true, available: Boolean = true, expanded: Boolean = false) =
++            VoiceFirstPolicy.surface(type, enabled, available, expanded)
++        assertEquals(FieldSurface.VOICE_STRIP, s(TYPE_CLASS_TEXT or 0x40 or multiLine))
++        assertEquals(FieldSurface.VOICE_STRIP, s(TYPE_CLASS_NUMBER))
++        assertEquals(FieldSurface.PASSWORD_KEYBOARD, s(TYPE_CLASS_TEXT or 0x80))
++        assertEquals(FieldSurface.PASSWORD_KEYBOARD, s(TYPE_CLASS_TEXT or 0xe0, enabled = false))
++        assertEquals(FieldSurface.PASSWORD_KEYPAD, s(TYPE_CLASS_NUMBER or 0x10))
++        assertEquals(FieldSurface.KEYBOARD, s(0))
++        assertEquals(FieldSurface.KEYBOARD, s(TYPE_CLASS_TEXT, enabled = false))
++        assertEquals(FieldSurface.KEYBOARD, s(TYPE_CLASS_TEXT, available = false))
++        assertEquals(FieldSurface.KEYBOARD, s(TYPE_CLASS_TEXT, expanded = true))
++    }
++
++    @Test
++    fun fieldHintIsCoarse() {
++        assertEquals("email", VoiceFirstPolicy.fieldHint(TYPE_CLASS_TEXT or 0x20))
++        assertEquals("message", VoiceFirstPolicy.fieldHint(TYPE_CLASS_TEXT or 0x40))
++        assertEquals("phone", VoiceFirstPolicy.fieldHint(TYPE_CLASS_PHONE))
++        assertEquals("text", VoiceFirstPolicy.fieldHint(TYPE_CLASS_TEXT or 0xa0))
++    }
++
++    @Test
++    fun captureInsertsOnceAndOnlyIntoItsField() {
++        val m = VoiceStripMachine()
++        assertEquals(Action.Start(VoiceMode.DIRECT), m.press())
++        assertEquals(Phase.STARTING, m.phase)
++        assertEquals(Action.None, m.press()) // no id yet
++        m.started("v1")
++        assertEquals(Phase.LISTENING, m.phase)
++        assertEquals(Action.None, m.polled("v1", "LISTENING", "hel", "", null))
++        assertEquals("hel", m.preview)
++        assertEquals(Action.None, m.polled("other", "DONE", "", "wrong", null))
++        assertEquals(Action.Stop("v1"), m.press())
++        assertEquals(Phase.FINALIZING, m.phase)
++        assertEquals(Action.None, m.polled("v1", "LISTENING", "hello", "", null))
++        assertEquals(Phase.FINALIZING, m.phase)
++        assertEquals(Action.Insert("hello there"), m.polled("v1", "DONE", "hello there", "hello there", null))
++        assertEquals(Phase.IDLE, m.phase)
++        assertEquals(Action.None, m.polled("v1", "DONE", "", "hello there", null))
++    }
++
++    @Test
++    fun commandModeComposesAndLeavingCancels() {
++        val m = VoiceStripMachine()
++        assertTrue(m.toggleMode())
++        assertEquals(Action.Start(VoiceMode.COMMAND), m.press())
++        assertFalse(m.toggleMode())
++        m.started("v2")
++        m.polled("v2", "COMPOSING", "reply saying", "", null)
++        assertEquals(Phase.COMPOSING, m.phase)
++        assertEquals(Action.Cancel("v2"), m.leave())
++        assertEquals(Phase.IDLE, m.phase)
++        assertEquals(Action.None, m.polled("v2", "DONE", "", "late text", null))
++        assertEquals(Action.None, m.leave())
++    }
++
++    @Test
++    fun failuresAreRetryableAndNeverInsert() {
++        val m = VoiceStripMachine()
++        m.press(); m.started(null, "PERMISSION_DENIED")
++        assertEquals(Phase.FAILED, m.phase)
++        assertEquals("PERMISSION_DENIED", m.error)
++        assertEquals(Action.Start(VoiceMode.DIRECT), m.press())
++        m.started("v3")
++        assertEquals(Action.None, m.polled("v3", "FAILED", "half", "", "NO_SPEECH"))
++        assertEquals("NO_SPEECH", m.error)
++        m.press(); m.started("v4")
++        assertEquals(Action.None, m.polled("v4", "DONE", "", "  ", null))
++    }
++
++    @Test
++    fun openAccessSetIsStrict() {
++        assertEquals(VoiceFirstCommand.Set(false, null), VoiceFirstCommand.decodeSet("""{"enabled":false}"""))
++        assertEquals(VoiceFirstCommand.Set(null, VoiceMode.COMMAND), VoiceFirstCommand.decodeSet("""{"mode":"COMMAND"}"""))
++        assertEquals(VoiceFirstCommand.Set(true, VoiceMode.DIRECT), VoiceFirstCommand.decodeSet("""{"enabled":true,"mode":"DIRECT"}"""))
++        for (bad in listOf(null, "", "[]", "{}", """{"enabled":"false"}""", """{"mode":"command"}""", """{"mode":1}""", """{"enabled":true,"x":1}""", """{"enabled":{}}"""))
++            assertThrows(IllegalArgumentException::class.java) { VoiceFirstCommand.decodeSet(bad) }
++    }
++}

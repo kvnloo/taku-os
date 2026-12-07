@@ -39,4 +39,14 @@
  <item type="id" name="dictation_reset"/>
  <item type="id" name="dictation_fal_state"/>
     <item type="id" name="audio_microphone_permission"/>
+    <item type="id" name="audio_z0live_page"/>
+    <item type="id" name="audio_z0live_enabled"/>
+    <item type="id" name="audio_z0live_state"/>
+    <item type="id" name="audio_z0live_route"/>
+    <item type="id" name="audio_z0live_probe"/>
+    <item type="id" name="audio_z0live_endpoints"/>
+    <item type="id" name="audio_z0live_save_token"/>
+    <item type="id" name="audio_z0live_remove_token"/>
+    <item type="id" name="audio_z0live_token_input"/>
+    <item type="id" name="audio_z0live"/>
 </resources>

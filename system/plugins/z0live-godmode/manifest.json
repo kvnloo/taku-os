@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "id": "org.taku.z0live-godmode",
+  "name": "z0live God Mode",
+  "description": "Voice-first root controls for z0live: biometric-confirmed system toggles and wake-word/ring trigger routing.",
+  "author": "Taku OS",
+  "category": "Voice",
+  "license": "Apache-2.0",
+  "version": "1.0.0",
+  "roles": [
+    "tool-provider",
+    "root-service"
+  ],
+  "minHostVersion": "1.0.0",
+  "targets": [
+    "local"
+  ],
+  "capabilities": [
+    "biometric-confirmation",
+    "mcp",
+    "system-toggles",
+    "trigger-routing",
+    "z0live"
+  ],
+  "permissions": [
+    "taku.root",
+    "biometric"
+  ],
+  "ui": [
+    "org.taku.plugins.ui/.ConfirmActivity"
+  ],
+  "settings": [
+    "trigger.wake-word",
+    "trigger.ring",
+    "trigger.double-tap"
+  ],
+  "hooks": [],
+  "runtime": "agent",
+  "mcp": {
+    "command": "/system/bin/sh",
+    "args": [
+      "server.sh"
+    ],
+    "env": {}
+  },
+  "skills": [
+    "skills/z0live-godmode/SKILL.md"
+  ],
+  "healthcheck": {
+    "timeoutMs": 5000
+  }
+}
