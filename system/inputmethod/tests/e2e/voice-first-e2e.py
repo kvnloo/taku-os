@@ -7,7 +7,7 @@ import json, re, subprocess, sys, time, pathlib, xml.etree.ElementTree as ET
 
 import os
 SERIAL = os.environ.get("ANDROID_SERIAL") or sys.exit("set ANDROID_SERIAL")
-WT = pathlib.Path(__file__).resolve().parents[3]
+WT = pathlib.Path(__file__).resolve().parents[4]
 OUT = pathlib.Path(sys.argv[1])
 OUT.mkdir(parents=True, exist_ok=True)
 IME = "org.agentos.inputmethod"
