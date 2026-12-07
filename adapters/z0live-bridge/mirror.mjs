@@ -16,10 +16,19 @@ const KEY = /^[a-z][a-z0-9-]{0,31}$/;
 const READ_ONLY = new Set(['status', 'frame']);
 const MAX_PAYLOAD = 16 * 1024 * 1024;
 
-export function socketPath(screenKey = 'default') {
-  if (screenKey === 'default') return `${SOCKET_DIR}/taku-mirror`;
+export function socketName(screenKey = 'default') {
+  if (screenKey === 'default') return 'taku-mirror';
   if (typeof screenKey !== 'string' || !KEY.test(screenKey)) throw new TakuError('INVALID_SCREEN_KEY', 'Expected default or [a-z][a-z0-9-]{0,31}');
-  return `${SOCKET_DIR}/taku-mirror-${screenKey}`;
+  return `taku-mirror-${screenKey}`;
+}
+
+export function socketPath(screenKey = 'default') {
+  return `${SOCKET_DIR}/${socketName(screenKey)}`;
+}
+
+/** adb forward targets, in order: hardened builds use the filesystem socket, emulator 1.4.x the abstract one. */
+export function forwardTargets(screenKey = 'default') {
+  return [`localfilesystem:${socketPath(screenKey)}`, `localabstract:${socketName(screenKey)}`];
 }
 
 /** Display 0 is the person's screen; a mirror that reports it (or no id) is refused. */
@@ -39,6 +48,7 @@ function hostError(text) {
 export class MirrorClient {
   constructor({screenKey = 'default', serial = process.env.TAKU_OS_SERIAL, adb = process.env.ADB ?? 'adb', endpoint, run, timeoutMs = 6000} = {}) {
     this.screenKey = screenKey; this.path = socketPath(screenKey);
+    this.targets = forwardTargets(screenKey); this.target = 0; this.pinned = false;
     this.serial = serial; this.adb = adb; this.endpoint = endpoint; this.timeoutMs = timeoutMs;
     this.run = run ?? ((command, args) => execute(command, args, {timeout: 10000, encoding: 'utf8'}));
     this.queue = Promise.resolve(); this.socket = null; this.forwarded = null; this.displayId = null;
@@ -48,8 +58,9 @@ export class MirrorClient {
     if (!this.serial || !/^[A-Za-z0-9._:-]+$/.test(this.serial)) throw new TakuError('DEVICE_REQUIRED', 'Explicit --serial / TAKU_OS_SERIAL required');
     if (!this.forwarded) {
       let stdout;
-      try { ({stdout} = await this.run(this.adb, ['-s', this.serial, 'forward', 'tcp:0', `localfilesystem:${this.path}`])); }
-      catch { throw new TakuError('MIRROR_UNAVAILABLE', `adb could not forward ${this.path}`, true); }
+      const target = this.targets[this.target];
+      try { ({stdout} = await this.run(this.adb, ['-s', this.serial, 'forward', 'tcp:0', target])); }
+      catch { throw new TakuError('MIRROR_UNAVAILABLE', `adb could not forward ${target}`, true); }
       const port = Number.parseInt(String(stdout).trim(), 10);
       if (!Number.isInteger(port) || port < 1) throw new TakuError('MIRROR_UNAVAILABLE', 'adb forward returned no port', true);
       this.forwarded = {host: '127.0.0.1', port};
@@ -71,8 +82,8 @@ export class MirrorClient {
       s.once('error', () => reject(new TakuError('MIRROR_UNAVAILABLE', 'Mirror socket refused the connection', true)));
     });
     socket.on('error', () => socket.destroy());
-    this.socket = socket; this.buffer = Buffer.alloc(0);
-    socket.on('data', chunk => { this.buffer = Buffer.concat([this.buffer, chunk]); this.pump?.(); });
+    this.socket = socket; this.buffer = Buffer.alloc(0); this.received = false;
+    socket.on('data', chunk => { this.received = true; this.buffer = Buffer.concat([this.buffer, chunk]); this.pump?.(); });
     // The host closes idle connections after 10 s; the next request reconnects.
     socket.on('close', () => { if (this.socket === socket) this.socket = null; this.pump?.(true); });
     return socket;
@@ -84,6 +95,21 @@ export class MirrorClient {
     return next;
   }
   async exchange(command) {
+    try {
+      const payload = await this.exchangeOnce(command);
+      this.pinned = true;
+      return payload;
+    } catch (error) {
+      // adbd accepts the forward even when it cannot reach the target; the device then closes the
+      // connection before sending a byte. Until a target has answered once, try the next one.
+      const unreached = error?.code === 'MIRROR_UNAVAILABLE' && error.unreached;
+      if (this.endpoint || this.pinned || !unreached || this.target >= this.targets.length - 1) throw error;
+      await this.close();
+      this.target += 1;
+      return this.exchange(command);
+    }
+  }
+  async exchangeOnce(command) {
     const socket = await this.connect();
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => { this.pump = null; socket.destroy(); reject(new TakuError('TIMEOUT', 'Mirror did not answer', true)); }, this.timeoutMs);
@@ -96,7 +122,12 @@ export class MirrorClient {
             clearTimeout(timer); this.pump = null; return resolve(payload);
           }
         }
-        if (closed) { clearTimeout(timer); this.pump = null; this.socket = null; reject(new TakuError('MIRROR_UNAVAILABLE', 'Mirror closed the connection', true)); }
+        if (closed) {
+          clearTimeout(timer); this.pump = null; this.socket = null;
+          const error = new TakuError('MIRROR_UNAVAILABLE', 'Mirror closed the connection', true);
+          error.unreached = !this.received;
+          reject(error);
+        }
       };
       socket.write(command + '\n');
       this.pump();

@@ -137,6 +137,18 @@ test('task submit: guard first, then createThread -> write -> submit with a UUID
   assert.equal(r.result.threadId, THREAD); assert.equal(r.result.submitted.status, 'queued');
   assert.deepEqual(device.calls, ['displays.status', 'workspaces/list', 'composer/createThread', 'composer/write', 'composer/submit']);
 });
+test('task submit reads the Codex createThread shape {thread:{id}} (emulator 1.4.4 regression)', async () => {
+  // Captured from content call composer/createThread on Taku OS 1.4.4 (UUIDv7 id, no top-level threadId).
+  const v7 = '01a2512c-35e9-7693-a538-5f401d9cd96c';
+  const device = fakeDevice({handlers: {
+    'composer/createThread': () => ({thread: {id: v7, name: null, preview: '', status: {type: 'idle'}, turns: []}, model: 'gpt-6.1-sol', cwd: '/data/local/agentos/work'}),
+    'composer/write': args => { assert.equal(args.threadId, v7); assert.equal(args.revision, ''); return {threadId: v7, revision: '2cc3ac8a-301b-41c1-969b-d762a14b92e3', text: args.text}; },
+    'composer/submit': args => { assert.equal(args.threadId, v7); return {status: 'queued'}; },
+  }});
+  const r = await device.tools.call('taku_task_submit', {text: 'Show the stopwatch'});
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.result.threadId, v7);
+});
 test('task submit refuses when background work is off (would need display 0)', async () => {
   const device = fakeDevice({workspaces: policy(false)});
   const r = await device.tools.call('taku_task_submit', {text: 'check my Chase balance'});
@@ -231,6 +243,37 @@ test('mirror client: status then JPEG frame, read-only commands only', async t =
   await assert.rejects(client.request('stop ' + GEN), {code: 'MIRROR_COMMAND_REFUSED'});
   await client.close();
   assert.deepEqual(mirror.received, ['status', 'frame']);
+});
+test('mirror client falls back to the abstract socket when the filesystem one is closed (emulator 1.4.4 regression)', async t => {
+  // Taku OS 1.4.4 emulator builds expose @taku-mirror-<key>; hardened builds use the filesystem path.
+  // adb forward always succeeds; a missing or forbidden target shows up as a connection closed with no bytes.
+  const mirror = await fakeMirror();
+  const dead = net.createServer(socket => socket.destroy());
+  await new Promise(resolve => dead.listen(0, '127.0.0.1', resolve));
+  t.after(() => { mirror.server.close(); dead.close(); });
+  const ports = {'localfilesystem:/data/local/agentos/runtime/sockets/taku-mirror-w1': dead.address().port, 'localabstract:taku-mirror-w1': mirror.endpoint.port};
+  const forwards = [];
+  const run = async (command, args) => {
+    if (args.includes('--remove')) return {stdout: ''};
+    forwards.push(args.at(-1));
+    return {stdout: String(ports[args.at(-1)]) + '\n'};
+  };
+  const client = new MirrorClient({screenKey: 'w1', serial: 'emulator-5582', run});
+  assert.deepEqual(await client.frame(), JPEG);
+  assert.deepEqual(forwards, ['localfilesystem:/data/local/agentos/runtime/sockets/taku-mirror-w1', 'localabstract:taku-mirror-w1']);
+  assert.deepEqual(await client.frame(), JPEG);
+  assert.equal(forwards.length, 2, 'a working target is pinned, not re-probed');
+  await client.close();
+  assert.deepEqual(mirror.received, ['status', 'frame', 'frame']);
+});
+test('mirror client reports MIRROR_UNAVAILABLE when neither socket answers', async t => {
+  const dead = net.createServer(socket => socket.destroy());
+  await new Promise(resolve => dead.listen(0, '127.0.0.1', resolve));
+  t.after(() => dead.close());
+  const run = async (command, args) => ({stdout: args.includes('--remove') ? '' : String(dead.address().port)});
+  const client = new MirrorClient({screenKey: 'w1', serial: 'emulator-5582', run});
+  await assert.rejects(client.status(), {code: 'MIRROR_UNAVAILABLE'});
+  await client.close();
 });
 test('mirror client refuses a slot that reports display 0', async t => {
   const mirror = await fakeMirror({displayId: 0});

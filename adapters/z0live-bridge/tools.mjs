@@ -73,7 +73,8 @@ export function createTools({facade, openAccess, mirrorUrl = () => null}) {
       const verdict = await guard({});
       if (verdict.verdict !== 'act') throw new TakuError(verdict.verdict === 'wait' ? 'DISPLAY_0_GUARDED' : 'BACKGROUND_UNPROVEN', verdict.why, verdict.verdict === 'unknown');
       const thread = await openAccess.call('composer/createThread', {});
-      const threadId = match(thread?.threadId, UUID, 'createThread.threadId');
+      // Taku 1.4.x returns the Codex app-server shape {thread:{id}}; older builds returned {threadId}.
+      const threadId = match(thread?.threadId ?? thread?.thread?.id, UUID, 'createThread.threadId');
       const draft = await openAccess.call('composer/write', {threadId, revision: typeof thread.revision === 'string' ? thread.revision : '', text: body});
       const revision = typeof draft?.revision === 'string' ? draft.revision : null;
       if (revision === null) throw new TakuError('INVALID_RESPONSE', 'composer/write returned no revision');
